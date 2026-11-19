@@ -602,8 +602,56 @@ It is also possible to call the options picker directly with the command `SPARK:
 If you prefer to invoke GNATprove without choosing options interactively, the `Tasks: Run Task` command offer non-interactive task counterparts of the above commands.
 
 Starting GNATprove 26, a SARIF report is generated and opened automatically in VS Code after execution.
+The SARIF Viewer displays the diagnostics, including in the **Problems View**.
+Predefined SPARK tasks do not use text problem matchers when the SARIF Viewer is available,
+to avoid displaying each diagnostic twice. If the viewer is missing, disabled, or cannot be
+activated, these tasks use SPARK text problem matchers instead.
+
+The `Prove` CodeLens uses the `Prove subprogram` task's arguments, but always displays diagnostics
+through the SPARK text problem matchers with `spark` as their source. It does not open the SARIF Viewer.
+
+For custom tasks that parse GNATprove's text output (for example, with older GNATprove versions),
+use the `$spark-info`, `$spark-warning`, and `$spark-error` problem matchers to label these diagnostics with `spark` as their source.
+SPARK tasks with text problem matchers do not automatically open the SARIF Viewer.
 
 ![GNATprove SARIF report](media/gnatprove-sarif.png)
+
+### Using GNATprove versions before 26
+
+GNATprove versions before 26 do not produce SARIF reports. To display their diagnostics
+in the **Problems View**, customize each predefined SPARK task you use:
+
+1. Run `Tasks: Configure Task` and select the SPARK task.
+2. Keep its generated `command` and `args`, and add
+   `"problemMatcher": ["$spark-info", "$spark-warning", "$spark-error"]`.
+
+For example, the following workspace `tasks.json` configures the predefined
+`spark: Prove project` task to use text diagnostics:
+
+```json
+{
+   "version": "2.0.0",
+   "tasks": [
+      {
+         "type": "spark",
+         "label": "spark: Prove project",
+         "command": "gnatprove",
+         "args": [
+            "--output=oneline",
+            "${command:ada.gprProjectArgs}",
+            "${command:ada.spark.gnatproveOptions}",
+            "-cargs",
+            "-gnatef"
+         ],
+         "problemMatcher": ["$spark-info", "$spark-warning", "$spark-error"]
+      }
+   ]
+}
+```
+
+The corresponding `SPARK: Prove project` command also uses this customized task.
+Repeat the customization for the other Examine and Prove tasks you use.
+The `Prove` CodeLens already uses text matchers and needs no customization.
 
 ## Working with Multiple Projects in the Same VS Code Workspace
 
