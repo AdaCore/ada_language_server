@@ -8,6 +8,7 @@ import {
     CMD_SET_PROJECT_VIEW_FILTER,
     CMD_PROJECT_GO_TO_FILE,
     CMD_PROJECT_VIEW_OPTIONS,
+    CMD_PROJECT_VIEW_SORT_BY,
     CMD_PROJECT_VIEW_SHOW_FILES,
     CMD_PROJECT_VIEW_SHOW_UNITS,
     CMD_UNIT_HIERARCHY_INFORMATION,
@@ -17,10 +18,43 @@ import {
     ProjectViewItem,
     ProjectViewItemKind,
     ProjectViewProvider,
+    UnitHierarchyInformation,
 } from '../../src/projectViewProvider';
 import { buildProjectFileItems, shouldIncludeRuntimeFiles } from '../../src/projectGoToFile';
-import { ProjectViewMode, ProjectViewNode } from '../../src/projectViewTree';
+import { ProjectViewMode, ProjectViewNode, ProjectViewSortOrder } from '../../src/projectViewTree';
 import { activate, getWsUri, showTextDocument } from '../utils';
+
+/** Finds a tree item by its labels and reports the missing path on failure. */
+function findTreeItem(provider: ProjectViewProvider, ...labels: string[]): ProjectViewNode {
+    let item: ProjectViewNode | undefined;
+    for (const label of labels) {
+        item = provider.getChildren(item).find((node) => node.label === label);
+        assert.ok(item, `Expected tree path ${labels.join(' / ')}`);
+    }
+    assert.ok(item, 'Expected at least one tree item label');
+    return item;
+}
+
+/** Checks child order, starting at the roots when no path is given. */
+function assertChildLabels(
+    provider: ProjectViewProvider,
+    expected: string[],
+    ...path: string[]
+): void {
+    const parent = path.length > 0 ? findTreeItem(provider, ...path) : undefined;
+    assert.deepStrictEqual(
+        provider.getChildren(parent).map((item) => item.label),
+        expected,
+        `Unexpected child order at ${path.join(' / ') || 'root level'}`,
+    );
+}
+
+/** Returns the real provider created by extension activation. */
+function getProjectViewProvider(): ProjectViewProvider {
+    const provider = adaExtState.projectViewProvider;
+    assert.ok(provider, 'Project view provider should be initialized after activation');
+    return provider;
+}
 
 suite('Project View', function () {
     // Extension activation and the first Project View refresh both wait on
@@ -51,7 +85,7 @@ suite('Project View', function () {
 
         // Reset view settings to defaults to avoid affecting subsequent tests.
         provider?.setMode(ProjectViewMode.FILES);
-        provider?.setViewSettings(false, false, false);
+        provider?.setViewSettings(false, false, false, ProjectViewSortOrder.NAME_ASCENDING);
     });
 
     test('Open project file command updates ada.projectFile', async () => {
@@ -129,8 +163,7 @@ suite('Project View', function () {
     });
 
     test('"Edit project file" command opens the selected project file', async () => {
-        const provider = adaExtState.projectViewProvider;
-        assert.ok(provider, 'Project view provider should be initialized after activation');
+        const provider = getProjectViewProvider();
 
         const rootItems = provider.getChildren();
         assert.strictEqual(rootItems.length, 1, 'Expected exactly one root project item');
@@ -157,8 +190,7 @@ suite('Project View', function () {
         // visibility to project items only.  This test verifies that the contextValue assigned
         // to each item kind matches those expectations so that a code change cannot silently
         // re-enable the menu for source files or source directories.
-        const provider = adaExtState.projectViewProvider;
-        assert.ok(provider, 'Project view provider should be initialized after activation');
+        const provider = getProjectViewProvider();
 
         // Root project item
         const rootItems = provider.getChildren();
@@ -230,8 +262,7 @@ suite('Project View', function () {
     });
 
     test('Tree structure: source directories before dependencies', () => {
-        const provider = adaExtState.projectViewProvider;
-        assert.ok(provider, 'Project view provider should be initialized after activation');
+        const provider = getProjectViewProvider();
 
         // Calling getChildren() with no argument returns the single root project item.
         const rootItems = provider.getChildren();
@@ -271,11 +302,11 @@ suite('Project View', function () {
             'Aggregate project should expose exactly two aggregated sub-projects',
         );
 
-        const subProjectLabels = aggrSubProjects.map((i) => String(i.label)).sort();
+        const subProjectLabels = aggrSubProjects.map((i) => String(i.label));
         assert.deepStrictEqual(
             subProjectLabels,
             ['Project_1', 'Project_2'],
-            'Sub-project labels should match the declared project names',
+            'Sub-projects should be sorted by name by default',
         );
 
         // Sub-project children: source directories come first
@@ -351,6 +382,11 @@ suite('Project View', function () {
         const project1Dirs = provider
             .getChildren(project1Item)
             .filter((i) => i.itemKind === ProjectViewItemKind.SOURCE_DIRECTORY);
+        assert.deepStrictEqual(
+            project1Dirs.map((item) => item.label),
+            ['empty_src', 'src'],
+            'Source directories should be sorted by name by default',
+        );
         const emptySrcDir = project1Dirs.find((i) => String(i.label) === 'empty_src');
         assert.ok(
             emptySrcDir,
@@ -374,10 +410,9 @@ suite('Project View', function () {
     });
 
     test('Set project view filter command updates provider and tree contents', async () => {
-        const provider = adaExtState.projectViewProvider;
+        const provider = getProjectViewProvider();
         const treeView = adaExtState.projectTreeView;
 
-        assert.ok(provider, 'Project view provider should be initialized after activation');
         assert.ok(treeView, 'Project tree view should be initialized after activation');
 
         // Patch vscode.window.showInputBox to simulate the user entering a filter string.
@@ -429,8 +464,7 @@ suite('Project View', function () {
         // its parent source directory and grandparent project must both be visible even
         // though neither of them contains the filter string in their own name or path.
 
-        const provider = adaExtState.projectViewProvider;
-        assert.ok(provider, 'Project view provider should be initialized after activation');
+        const provider = getProjectViewProvider();
 
         // 'main_1' is a substring of 'main_1.adb' but does NOT appear in any project
         // name ('Project_1', 'Project_2') or in the shared source-directory label ('src').
@@ -442,7 +476,7 @@ suite('Project View', function () {
         // must be visible even though neither project name contains 'main_1'.
         const subProjects = provider.getChildren(rootItem);
         assert.deepStrictEqual(
-            subProjects.map((i) => String(i.label)).sort(),
+            subProjects.map((i) => String(i.label)),
             ['Project_1', 'Project_2'],
             'Both sub-projects must be visible because their shared source directory ' +
                 "contains 'main_1.adb', even though no project name contains 'main_1'",
@@ -487,8 +521,7 @@ suite('Project View', function () {
         // hide a project entirely when neither the project itself nor any of its
         // descendants (source files, source directories, sub-projects) match.
 
-        const provider = adaExtState.projectViewProvider;
-        assert.ok(provider, 'Project view provider should be initialized after activation');
+        const provider = getProjectViewProvider();
 
         provider.setViewSettings(true, false, false); // enable flat mode
         provider.setFilter('project_2');
@@ -523,8 +556,7 @@ suite('Project View', function () {
         // the resolved task command line references the selected project file
         // rather than the currently loaded root project.
 
-        const provider = adaExtState.projectViewProvider;
-        assert.ok(provider, 'Project view provider should be initialized after activation');
+        const provider = getProjectViewProvider();
 
         const rootItems = provider.getChildren();
         const rootItem = rootItems[0];
@@ -617,14 +649,18 @@ suite('Project View', function () {
                 false,
                 'showRuntimeFiles should be initialised from VS Code configuration',
             );
+            assert.strictEqual(
+                provider.sortOrder,
+                ProjectViewSortOrder.NAME_ASCENDING,
+                'Names should be sorted in ascending order when no sort setting is saved',
+            );
         } finally {
             workspaceWithPatch.getConfiguration = originalGetConfiguration;
         }
     });
 
     test('Flat mode: all projects appear at root level with root project first', () => {
-        const provider = adaExtState.projectViewProvider;
-        assert.ok(provider, 'Project view provider should be initialized after activation');
+        const provider = getProjectViewProvider();
 
         // Hierarchical mode (default): only the root project appears at root level
         const hierarchicalRoots = provider.getChildren();
@@ -643,7 +679,11 @@ suite('Project View', function () {
         provider.setViewSettings(true, false, false);
 
         const flatRoots = provider.getChildren();
-        assert.ok(flatRoots.length > 1, 'Flat mode should expose more than one item at root level');
+        assert.deepStrictEqual(
+            flatRoots.map((item) => item.label),
+            ['Aggr', 'Limited_Project', 'Project_1', 'Project_2'],
+            'Flat mode should keep the root first and sort the other projects by name',
+        );
 
         // The aggregate project must come first and keep its ROOT_PROJECT kind
         assert.strictEqual(
@@ -667,9 +707,245 @@ suite('Project View', function () {
         }
     });
 
+    /**
+     * Expected row labels for each sort mode in both layouts.
+     * PROJECT_ORDER preserves the original order returned by the ALS.
+     */
+    const sortingExpectations = {
+        [ProjectViewSortOrder.NAME_ASCENDING]: {
+            projects: ['Limited_Project', 'Project_1', 'Project_2'],
+            directories: ['empty_src', 'src'],
+            files: ['main_1.adb', 'main_2.adb', 'main_3.adb'],
+            namespaces: ['Project_1', 'Project_2'],
+            units: ['Main_1', 'Main_2', 'Main_3', 'Pkg'],
+        },
+        [ProjectViewSortOrder.NAME_DESCENDING]: {
+            projects: ['Project_2', 'Project_1', 'Limited_Project'],
+            directories: ['src', 'empty_src'],
+            files: ['main_3.adb', 'main_2.adb', 'main_1.adb'],
+            namespaces: ['Project_2', 'Project_1'],
+            units: ['Pkg', 'Main_3', 'Main_2', 'Main_1'],
+        },
+        [ProjectViewSortOrder.PROJECT_ORDER]: {
+            projects: ['Project_2', 'Limited_Project', 'Project_1'],
+            directories: ['src', 'empty_src'],
+            files: ['main_2.adb', 'main_3.adb', 'main_1.adb'],
+            namespaces: ['Project_2', 'Project_1'],
+            units: ['Main_2', 'Pkg', 'Main_3', 'Main_1'],
+        },
+    };
+
+    /**
+     * Checks row order and fixed semantic groups in both layouts using a
+     * local provider and copied ALS data in a deliberately mixed order.
+     * This simulates the original order returned by the ALS and checks that
+     * PROJECT_ORDER restores it after sorting by name.
+     * The local provider is disposed without changing the active view or settings.
+     *
+     * @param order - The sorting mode to check in Files and Unit Hierarchy
+     */
+    const checkSorting = async (order: ProjectViewSortOrder) => {
+        const expected = sortingExpectations[order];
+        const info = adaExtState.getProjectViewInfo();
+        assert.ok(info?.runtime_project);
+        const hierarchy = await vscode.commands.executeCommand<UnitHierarchyInformation>(
+            CMD_UNIT_HIERARCHY_INFORMATION,
+        );
+        assert.ok(hierarchy);
+
+        const inOrder = <T>(items: readonly T[], names: string[], label: (item: T) => string) =>
+            names.map((name) => {
+                const item = items.find((item) => label(item) === name);
+                assert.ok(item, `Expected fixture item ${name}`);
+                return item;
+            });
+
+        // The ALS returns an already ordered list for this project: copy the
+        // data and deliberately mix its order so PROJECT_ORDER must preserve
+        // the supplied order instead of sorting names in either direction.
+        const entries = inOrder(
+            [...info.projects.values()],
+            ['Project_2', 'Limited_Project', 'Aggr', 'Project_1'],
+            (entry) => entry.project.name,
+        ).map((entry) => ({
+            ...entry,
+            sources:
+                entry.project.name === 'Project_1'
+                    ? inOrder(
+                          entry.sources,
+                          ['main_2.adb', 'main_3.adb', 'main_1.adb'],
+                          (s) => s.simple_name,
+                      )
+                    : entry.sources,
+        }));
+        const unitOrder = ['main_2', 'pkg.child', 'main_3', 'main_1', 'pkg'];
+
+        // Reverse source parts too: their semantic order must take priority.
+        const units = hierarchy.units
+            .map((unit) => ({ ...unit, parts: [...unit.parts].reverse() }))
+            .sort(
+                (left, right) =>
+                    unitOrder.indexOf(left.name.toLowerCase()) -
+                    unitOrder.indexOf(right.name.toLowerCase()),
+            );
+        const provider = new ProjectViewProvider(adaExtState.adaClient.protocol2CodeConverter);
+        try {
+            provider.setProjectViewInfo({
+                ...info,
+                projects: new Map(entries.map((entry) => [entry.project.id, entry])),
+            });
+            provider.setUnitHierarchyInfo({
+                ...hierarchy,
+                namespaces: inOrder(
+                    hierarchy.namespaces,
+                    ['Project_2', 'Project_1'],
+                    (namespace) => namespace.name,
+                ),
+                units,
+            });
+
+            // Build a name-sorted tree first, then check that PROJECT_ORDER
+            // restores the mixed order supplied in the copied ALS data.
+            provider.setMode(ProjectViewMode.FILES);
+            provider.setViewSettings(true, false, true, ProjectViewSortOrder.NAME_ASCENDING);
+            provider.setViewSettings(true, false, true, order);
+            assertChildLabels(provider, [
+                'Aggr',
+                ...expected.projects,
+                info.runtime_project.project.name,
+            ]);
+            assertChildLabels(provider, expected.directories, 'Project_1');
+            assertChildLabels(provider, expected.files, 'Project_1', 'src');
+
+            provider.setViewSettings(false, true, false);
+            assertChildLabels(provider, ['Aggr']);
+            assert.deepStrictEqual(
+                provider
+                    .getChildren(findTreeItem(provider, 'Aggr', 'Project_2'))
+                    .map((item) => item.itemKind),
+                [
+                    ProjectViewItemKind.SOURCE_DIRECTORY,
+                    ProjectViewItemKind.OBJECT_DIRECTORY,
+                    ProjectViewItemKind.SUB_PROJECT,
+                ],
+            );
+
+            provider.setMode(ProjectViewMode.UNIT_HIERARCHY);
+            provider.setViewSettings(false, true, false, ProjectViewSortOrder.NAME_ASCENDING);
+            provider.setViewSettings(false, true, false, order);
+            assertChildLabels(provider, [...expected.namespaces, 'Other Sources']);
+            assertChildLabels(provider, expected.units, 'Project_2');
+            assertChildLabels(provider, ['Specification', 'Child'], 'Project_2', 'Pkg');
+            assertChildLabels(
+                provider,
+                ['Specification', 'Body', 'Separate WORK'],
+                'Project_2',
+                'Pkg',
+                'Child',
+            );
+            assertChildLabels(provider, ['helper.c'], 'Other Sources', 'units');
+        } finally {
+            provider.dispose();
+        }
+    };
+
+    test('Sorting: nameAscending in Files and Unit Hierarchy', () =>
+        checkSorting(ProjectViewSortOrder.NAME_ASCENDING));
+
+    test('Sorting: nameDescending in Files and Unit Hierarchy', () =>
+        checkSorting(ProjectViewSortOrder.NAME_DESCENDING));
+
+    test('Sorting: projectOrder in Files and Unit Hierarchy', () =>
+        checkSorting(ProjectViewSortOrder.PROJECT_ORDER));
+
+    /**
+     * Checks real settings writes and restoration through the 'Sort By' command.
+     * Only the picker is replaced: VS Code saves and resolves the settings.
+     *
+     * @param workspaceOverride - Whether the workspace already sets a sort order
+     */
+    const checkSortOrderPersistence = async (workspaceOverride: boolean) => {
+        const provider = getProjectViewProvider();
+        const config = vscode.workspace.getConfiguration('ada');
+        const key = 'projectView.sortOrder';
+        const initial = config.inspect<ProjectViewSortOrder>(key);
+        assert.ok(initial);
+        const windowWithPatch = vscode.window as typeof vscode.window & {
+            showQuickPick: typeof vscode.window.showQuickPick;
+        };
+        const originalShowQuickPick = vscode.window.showQuickPick;
+
+        // Set a user preference and an optional workspace override, then select
+        // descending order through the command. Check where the choice is saved
+        // and that a new provider restores it. Restore settings and the picker
+        // in finally so later tests keep their original environment.
+        try {
+            await config.update(
+                key,
+                ProjectViewSortOrder.NAME_ASCENDING,
+                vscode.ConfigurationTarget.Global,
+            );
+            await config.update(
+                key,
+                workspaceOverride ? ProjectViewSortOrder.PROJECT_ORDER : undefined,
+                vscode.ConfigurationTarget.Workspace,
+            );
+            provider.applyViewSettingsFromConfig();
+
+            windowWithPatch.showQuickPick = ((items: readonly vscode.QuickPickItem[]) => {
+                const selected = items.find((item) => item.label === 'Name (Z–A)');
+                assert.ok(selected, 'The picker should offer descending name order');
+                return Promise.resolve(selected);
+            }) as unknown as typeof vscode.window.showQuickPick;
+            await vscode.commands.executeCommand(CMD_PROJECT_VIEW_SORT_BY);
+
+            const saved = vscode.workspace.getConfiguration('ada').inspect(key);
+            assert.ok(saved);
+
+            // Check both scopes so writing to the wrong target, or changing
+            // both targets, cannot pass by producing the same effective value.
+            assert.strictEqual(
+                saved.globalValue,
+                workspaceOverride
+                    ? ProjectViewSortOrder.NAME_ASCENDING
+                    : ProjectViewSortOrder.NAME_DESCENDING,
+            );
+            assert.strictEqual(
+                saved.workspaceValue,
+                workspaceOverride ? ProjectViewSortOrder.NAME_DESCENDING : undefined,
+            );
+
+            const restoredProvider = new ProjectViewProvider(
+                adaExtState.adaClient.protocol2CodeConverter,
+            );
+
+            // A fresh provider reads the saved preference, as it would in a new
+            // session. Check that it restores the selected order, then dispose it.
+            try {
+                assert.strictEqual(
+                    restoredProvider.sortOrder,
+                    ProjectViewSortOrder.NAME_DESCENDING,
+                    'A new provider should restore the order saved by the command',
+                );
+            } finally {
+                restoredProvider.dispose();
+            }
+        } finally {
+            windowWithPatch.showQuickPick = originalShowQuickPick;
+            await config.update(key, initial.globalValue, vscode.ConfigurationTarget.Global);
+            await config.update(key, initial.workspaceValue, vscode.ConfigurationTarget.Workspace);
+            provider.applyViewSettingsFromConfig();
+        }
+    };
+
+    test('Sort By saves user settings without a workspace override', () =>
+        checkSortOrderPersistence(false));
+
+    test('Sort By updates an existing workspace override and preserves user settings', () =>
+        checkSortOrderPersistence(true));
+
     test('showObjectDirs: object directory items appear when the setting is enabled', async () => {
-        const provider = adaExtState.projectViewProvider;
-        assert.ok(provider, 'Project view provider should be initialized after activation');
+        const provider = getProjectViewProvider();
 
         const rootItems = provider.getChildren();
         const aggrChildren = provider.getChildren(rootItems[0]);
@@ -753,8 +1029,7 @@ suite('Project View', function () {
     });
 
     test('showRuntimeFiles: runtime project item and its source children are listed', () => {
-        const provider = adaExtState.projectViewProvider;
-        assert.ok(provider, 'Project view provider should be initialized after activation');
+        const provider = getProjectViewProvider();
 
         provider.setViewSettings(false, false, true);
 
@@ -795,9 +1070,8 @@ suite('Project View', function () {
     });
 
     test('Reveal in Project View: selects the active editor file in the tree', async () => {
-        const provider = adaExtState.projectViewProvider;
+        const provider = getProjectViewProvider();
         const treeView = adaExtState.projectTreeView;
-        assert.ok(provider, 'Project view provider should be initialized after activation');
         assert.ok(treeView, 'Project tree view should be initialized after activation');
 
         assert.ok(vscode.workspace.workspaceFolders, 'Expected a workspace folder');
@@ -870,9 +1144,8 @@ suite('Project View', function () {
 
     test('Unit hierarchy: switch layouts, browse sources, filter and reveal', async () => {
         // Both the provider and its visible tree must be ready.
-        const provider = adaExtState.projectViewProvider;
+        const provider = getProjectViewProvider();
         const treeView = adaExtState.projectTreeView;
-        assert.ok(provider);
         assert.ok(treeView);
 
         // Save workspace settings so the test can restore them.
@@ -905,18 +1178,6 @@ suite('Project View', function () {
         assert.ok(options);
         assert.ok(!options.group.startsWith('navigation'));
 
-        // Resolve a tree path and report any missing item.
-        const findItem = (...labels: string[]): ProjectViewNode => {
-            let item: ProjectViewNode | undefined;
-            for (const label of labels) {
-                const child = provider.getChildren(item).find((node) => node.label === label);
-                assert.ok(child, `Expected ${labels.join(' / ')}`);
-                item = child;
-            }
-            assert.ok(item);
-            return item;
-        };
-
         try {
             // Set file options to check that switching layouts preserves them.
             await config.update('projectView.flatMode', true, vscode.ConfigurationTarget.Workspace);
@@ -948,14 +1209,11 @@ suite('Project View', function () {
             }
 
             // Each aggregate namespace has its own root, beside 'Other Sources'.
-            assert.deepStrictEqual(
-                provider.getChildren().map((item) => item.label),
-                ['Project_1', 'Project_2', 'Other Sources'],
-            );
+            assertChildLabels(provider, ['Project_1', 'Project_2', 'Other Sources']);
 
             // Equal unit names have distinct IDs; unit groups do not open files.
-            const firstMain = findItem('Project_1', 'Main_1');
-            const secondMain = findItem('Project_2', 'Main_1');
+            const firstMain = findTreeItem(provider, 'Project_1', 'Main_1');
+            const secondMain = findTreeItem(provider, 'Project_2', 'Main_1');
             assert.strictEqual(firstMain.itemKind, ProjectViewItemKind.UNIT);
             assert.notStrictEqual(firstMain.id, secondMain.id);
             assert.strictEqual(firstMain.contextValue, 'unitHierarchy');
@@ -963,11 +1221,14 @@ suite('Project View', function () {
 
             // Child units group their specification, body and separate in that order.
             // Labels follow the specification even when the body uses different casing.
-            const child = findItem('Project_2', 'Pkg', 'Child');
+            const child = findTreeItem(provider, 'Project_2', 'Pkg', 'Child');
             const parts = provider.getChildren(child);
-            assert.deepStrictEqual(
-                parts.map((part) => part.label),
+            assertChildLabels(
+                provider,
                 ['Specification', 'Body', 'Separate WORK'],
+                'Project_2',
+                'Pkg',
+                'Child',
             );
 
             // Each part is a file leaf under the unit, with the correct source URI.
@@ -1007,16 +1268,12 @@ suite('Project View', function () {
 
             // A qualified-name filter keeps ancestors and all matching unit parts.
             provider.setFilter('pkg.child');
+            assertChildLabels(provider, ['Project_2']);
+            assertChildLabels(provider, ['Child'], 'Project_2', 'Pkg');
             assert.deepStrictEqual(
-                provider.getChildren().map((item) => item.label),
-                ['Project_2'],
-            );
-            assert.deepStrictEqual(
-                provider.getChildren(findItem('Project_2', 'Pkg')).map((item) => item.label),
-                ['Child'],
-            );
-            assert.deepStrictEqual(
-                provider.getChildren(findItem('Project_2', 'Pkg', 'Child')).map((item) => item.id),
+                provider
+                    .getChildren(findTreeItem(provider, 'Project_2', 'Pkg', 'Child'))
+                    .map((item) => item.id),
                 parts.map((item) => item.id),
             );
 
@@ -1028,11 +1285,10 @@ suite('Project View', function () {
             provider.setFilter('');
 
             // Other languages remain accessible through 'Other Sources'.
-            const otherFiles = provider.getChildren(findItem('Other Sources', 'units'));
-            assert.deepStrictEqual(
-                otherFiles.map((item) => item.label),
-                ['helper.c'],
+            const otherFiles = provider.getChildren(
+                findTreeItem(provider, 'Other Sources', 'units'),
             );
+            assertChildLabels(provider, ['helper.c'], 'Other Sources', 'units');
 
             // Reveal also reaches files outside the Ada unit hierarchy.
             await showTextDocument('units', 'helper.c');
@@ -1064,7 +1320,7 @@ suite('Project View', function () {
             assert.strictEqual(provider.showObjectDirs, true);
 
             // File browsing restores object directories and source filenames.
-            const project = findItem('Project_2');
+            const project = findTreeItem(provider, 'Project_2');
             assert.ok(
                 provider
                     .getChildren(project)
@@ -1089,9 +1345,8 @@ suite('Project View', function () {
 
     test('Unit hierarchy: recover from a failed load and refresh cached data', async () => {
         // Both the provider and its visible tree must be ready.
-        const provider = adaExtState.projectViewProvider;
+        const provider = getProjectViewProvider();
         const treeView = adaExtState.projectTreeView;
-        assert.ok(provider);
         assert.ok(treeView);
 
         // Count hierarchy requests and fail the first load; forward other commands.
@@ -1240,8 +1495,7 @@ suite('Project View', function () {
         );
     });
     test('Runtime visibility stays consistent between Go to File and the tree', function () {
-        const provider = adaExtState.projectViewProvider;
-        assert.ok(provider, 'Expected a Project View provider');
+        const provider = getProjectViewProvider();
 
         const info = adaExtState.getProjectViewInfo();
         assert.ok(info, 'Expected project view information to be available');
