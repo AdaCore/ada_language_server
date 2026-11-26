@@ -27,12 +27,14 @@ import {
 } from './projectViewData';
 import {
     buildSourcesByDir,
+    compareProjectViewNames,
     createSourceDirectoryItem,
     createSourceFileItem,
     normalizeFsPath,
     ProjectViewItem,
     ProjectViewItemKind,
     ProjectViewNode,
+    ProjectViewSortOrder,
     ProjectViewTree,
     UnitViewItem,
 } from './projectViewTree';
@@ -59,7 +61,8 @@ export class ProjectUnitTree implements ProjectViewTree {
     constructor(private readonly converter: Protocol2CodeConverter) {}
 
     /**
-     * Rebuilds the tree from a pair of snapshots belonging to the same project.
+     * Rebuilds the tree from project and unit hierarchy data returned by the ALS
+     * for the same project.
      * Filtering and runtime visibility are applied before indexing visible files.
      */
     setInformation(
@@ -67,6 +70,7 @@ export class ProjectUnitTree implements ProjectViewTree {
         hierarchy: UnitHierarchyInformation | undefined,
         showRuntime: boolean,
         filter: string,
+        sortOrder = ProjectViewSortOrder.NAME_ASCENDING,
     ): void {
         this.roots = [];
         this.children.clear();
@@ -140,20 +144,21 @@ export class ProjectUnitTree implements ProjectViewTree {
         }
         this.addOtherSources(projects, hierarchy, showRuntime);
 
-        // Sort once when rebuilding, rather than on every expansion. Source
-        // parts precede child units; specifications precede bodies and separates.
+        // Name sorting changes the node arrays, so rebuild them from the cached ALS
+        // data when the sort mode changes. PROJECT_ORDER can then restore the
+        // original order within each group. Source parts stay before child units,
+        // and specifications stay before bodies and separates.
+        const rank = (node: ProjectViewNode): number => {
+            if (node.itemKind === ProjectViewItemKind.OTHER_SOURCES) return 5;
+            if (this.parents.get(node.id)?.itemKind !== ProjectViewItemKind.UNIT) return 4;
+            if (!(node instanceof ProjectViewItem)) return 4;
+            return node.label === 'Specification' ? 0 : node.label === 'Body' ? 1 : 2;
+        };
         for (const nodes of [this.roots, ...this.children.values()]) {
-            nodes.sort((left, right) => {
-                const rank = (node: ProjectViewNode) => {
-                    if (node.itemKind === ProjectViewItemKind.OTHER_SOURCES) return 5;
-                    if (!(node instanceof ProjectViewItem)) return 4;
-                    return node.label === 'Specification' ? 0 : node.label === 'Body' ? 1 : 2;
-                };
-                return (
-                    rank(left) - rank(right) ||
-                    String(left.label).localeCompare(String(right.label))
-                );
-            });
+            nodes.sort(
+                (left, right) =>
+                    rank(left) - rank(right) || compareProjectViewNames(left, right, sortOrder),
+            );
         }
 
         // Keep ancestors of matches. A matching unit shows all its source parts

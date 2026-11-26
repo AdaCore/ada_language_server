@@ -660,11 +660,10 @@ export class ExtensionState {
             void this.refreshScenarioView();
         }
 
-        //  The Project View caches its display preferences, so they must be
-        //  re-read when they are changed outside of the View Options
-        //  quick-pick, e.g. through the Settings UI. Without this the tree and
-        //  everything keyed on these flags, such as the runtime files listed by
-        //  'Go to File in Project', would disagree with the settings.
+        //  The Project View caches its display preferences. Re-read them when
+        //  settings change through Project View commands or the Settings UI.
+        //  This keeps the tree and features such as the runtime files listed
+        //  by 'Go to File in Project' in sync with the settings.
         if (e.affectsConfiguration('ada.projectView')) {
             this.projectViewProvider?.applyViewSettingsFromConfig();
         }
@@ -1076,7 +1075,8 @@ export class ExtensionState {
                     // Discard results if the project was reloaded during the query.
                     if (revision !== this.projectViewRevision) return;
 
-                    // Publish the snapshot and restore the filter message in unit mode.
+                    // Pass the returned ALS data to the provider and restore
+                    // the filter message in unit mode.
                     this.cachedUnitHierarchyInfo = info ?? undefined;
                     this.projectViewProvider?.setUnitHierarchyInfo(this.cachedUnitHierarchyInfo);
                     if (

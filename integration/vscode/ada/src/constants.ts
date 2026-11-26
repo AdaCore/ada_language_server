@@ -138,6 +138,9 @@ export const CMD_UNSET_PROJECT_VIEW_FILTER = 'ada.unsetProjectViewFilter';
  */
 export const CMD_PROJECT_VIEW_OPTIONS = 'ada.projectView.viewOptions';
 
+/** Identifier for the Project View sort order quick-pick. */
+export const CMD_PROJECT_VIEW_SORT_BY = 'ada.projectView.sortBy';
+
 /**
  * Identifiers for the commands that select the Project View layout.
  */

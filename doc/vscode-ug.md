@@ -236,8 +236,9 @@ The **Project** view also exposes a toolbar with the following buttons:
 * **Refresh** — [reloads the project](#ada-reload-project) and updates the tree.
 * **Collapse All** — collapses the expanded tree nodes.
 
-The **⋯** menu contains [View As](#view-as) for choosing a layout and
-[View Options](#display-options) for adjusting its display settings.
+The **⋯** menu contains [View As](#view-as) for choosing a layout,
+[View Options](#display-options) for adjusting its display settings, and
+[Sort By...](#sorting) for choosing the order of names within each group.
 
 ### Tree Structure
 
@@ -312,6 +313,26 @@ the tree. Matching ignores case, and the filter is kept when
 
 Ancestors of matching items remain visible so that you can reach them. Clear
 the filter by clicking the filled funnel icon that replaces the filter button.
+
+### Sorting
+
+Choose **⋯ → Sort By...** in the Project view, or run **Ada Project View:
+Sort By...** from the Command Palette. The picker marks the current choice:
+
+* **Name (A–Z)** — the default; sorts names in ascending order.
+* **Name (Z–A)** — sorts names in descending order.
+* **Project Order** — uses the order supplied by the project model.
+
+Name sorting ignores case and compares numbers naturally, so `file2` precedes
+`file10` in ascending order. All modes preserve the hierarchy and existing
+groups. In Files, the root project stays first and the runtime project stays
+last. In Unit Hierarchy, specifications precede bodies and separates, and
+**Other Sources** stays last.
+
+The choice applies to both layouts and is saved in User Settings through
+[`ada.projectView.sortOrder`](./settings.md#projectviewsortorder). If the
+workspace already overrides this setting, the picker updates that override
+instead. Cancelling the picker keeps the current order.
 
 ### View Options
 
