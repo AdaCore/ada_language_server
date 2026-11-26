@@ -42,10 +42,12 @@ import {
 } from './helpers';
 import { matchTaskPathCasing } from './toolEnvironment';
 import { isDeepStrictEqual } from 'util';
+import { getSarifExtAPI } from './sarif';
 
 export const TASK_TYPE_ADA = 'ada';
 export const TASK_TYPE_SPARK = 'spark';
 export const DEFAULT_PROBLEM_MATCHERS = ['$ada-info', '$ada-warning', '$ada-error'];
+export const SPARK_PROBLEM_MATCHERS = ['$spark-info', '$spark-warning', '$spark-error'];
 
 /**
  * A type representing task definitions as they appear in tasks.json files.
@@ -365,7 +367,9 @@ export const adaTasks: PredefinedTask[] = [
 
 export const sparkTasks: SPARKPredefinedTask[] = [
     /**
-     * SPARK
+     * Predefined SPARK tasks use SARIF when the viewer is available.
+     * The provider selects text matchers otherwise, so messages are not
+     * reported twice.
      */
     {
         label: 'Clean project for proof',
@@ -392,7 +396,7 @@ export const sparkTasks: SPARKPredefinedTask[] = [
                 '-gnatef',
             ],
         },
-        problemMatchers: DEFAULT_PROBLEM_MATCHERS,
+        problemMatchers: [],
         commandId: 'ada.spark.tasks.examineProject',
     },
     {
@@ -411,7 +415,7 @@ export const sparkTasks: SPARKPredefinedTask[] = [
                 '-gnatef',
             ],
         },
-        problemMatchers: DEFAULT_PROBLEM_MATCHERS,
+        problemMatchers: [],
         commandId: 'ada.spark.tasks.examineFile',
     },
     {
@@ -429,7 +433,7 @@ export const sparkTasks: SPARKPredefinedTask[] = [
                 '-gnatef',
             ],
         },
-        problemMatchers: DEFAULT_PROBLEM_MATCHERS,
+        problemMatchers: [],
         commandId: 'ada.spark.tasks.examineSubprogram',
     },
     {
@@ -445,7 +449,7 @@ export const sparkTasks: SPARKPredefinedTask[] = [
                 '-gnatef',
             ],
         },
-        problemMatchers: DEFAULT_PROBLEM_MATCHERS,
+        problemMatchers: [],
         commandId: 'ada.spark.tasks.proveProject',
     },
     {
@@ -463,7 +467,7 @@ export const sparkTasks: SPARKPredefinedTask[] = [
                 '-gnatef',
             ],
         },
-        problemMatchers: DEFAULT_PROBLEM_MATCHERS,
+        problemMatchers: [],
         commandId: 'ada.spark.tasks.proveFile',
     },
     {
@@ -480,7 +484,7 @@ export const sparkTasks: SPARKPredefinedTask[] = [
                 '-gnatef',
             ],
         },
-        problemMatchers: DEFAULT_PROBLEM_MATCHERS,
+        problemMatchers: [],
         commandId: 'ada.spark.tasks.proveSubprogram',
     },
     {
@@ -499,7 +503,7 @@ export const sparkTasks: SPARKPredefinedTask[] = [
                 '-gnatef',
             ],
         },
-        problemMatchers: DEFAULT_PROBLEM_MATCHERS,
+        problemMatchers: [],
         commandId: 'ada.spark.tasks.proveSelectedRegion',
     },
     {
@@ -518,7 +522,7 @@ export const sparkTasks: SPARKPredefinedTask[] = [
                 '-gnatef',
             ],
         },
-        problemMatchers: DEFAULT_PROBLEM_MATCHERS,
+        problemMatchers: [],
         commandId: 'ada.spark.tasks.proveLine',
     },
 ];
@@ -779,6 +783,7 @@ export class SimpleTaskProvider implements vscode.TaskProvider {
         /**
          * Create vscode.Task objects for all tasks to offer.
          */
+        const useSparkTextMatchers = this.taskType === TASK_TYPE_SPARK && !(await getSarifExtAPI());
         for (const tDecl of taskDeclsToOffer) {
             if (token?.isCancellationRequested) {
                 throw new vscode.CancellationError();
@@ -790,7 +795,9 @@ export class SimpleTaskProvider implements vscode.TaskProvider {
                 tDecl.label,
                 tDecl.taskDef.type,
                 undefined,
-                tDecl.problemMatchers,
+                useSparkTextMatchers && !tDecl.taskDef.args?.includes('--clean')
+                    ? SPARK_PROBLEM_MATCHERS
+                    : tDecl.problemMatchers,
             );
 
             /**
@@ -957,6 +964,61 @@ export class SimpleTaskProvider implements vscode.TaskProvider {
     }
 }
 
+type ConfiguredTask = SimpleTaskDef & {
+    label?: string;
+    problemMatcher?: unknown;
+    options?: vscode.ProcessExecutionOptions;
+    windows?: { problemMatcher?: unknown; options?: vscode.ProcessExecutionOptions };
+    linux?: { problemMatcher?: unknown };
+    osx?: { problemMatcher?: unknown };
+};
+
+/**
+ * Find task customization, including tasks with a different label.
+ */
+function getConfiguredTask(
+    task: vscode.Task,
+    config: vscode.WorkspaceConfiguration,
+): ConfiguredTask | undefined {
+    const definitions = config.inspect<ConfiguredTask[]>('tasks');
+    const candidates = [
+        ...(definitions?.workspaceFolderValue ?? []),
+        ...(definitions?.workspaceValue ?? []),
+        ...(definitions?.globalValue ?? []),
+    ].filter((candidate) => candidate.type === task.definition.type);
+    return (
+        candidates.find((candidate) => candidate.label === getConventionalTaskLabel(task)) ??
+        candidates.find((candidate) =>
+            ['command', 'args', 'compound'].every((key) =>
+                isDeepStrictEqual(candidate[key], task.definition[key]),
+            ),
+        )
+    );
+}
+
+/**
+ * VS Code omits configured matcher objects from the task API. Check the task
+ * configuration too, so text diagnostics do not also open a SARIF report.
+ */
+export function hasTaskProblemMatchers(task: vscode.Task): boolean {
+    if (task.problemMatchers.length > 0) return true;
+
+    const resource =
+        typeof task.scope === 'object'
+            ? task.scope.uri
+            : vscode.workspace.workspaceFolders?.[0]?.uri;
+    const config = vscode.workspace.getConfiguration('tasks', resource);
+    const configured = getConfiguredTask(task, config);
+    const platform =
+        process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'osx' : 'linux';
+    const matchers =
+        configured?.[platform]?.problemMatcher ??
+        configured?.problemMatcher ??
+        config.get<{ problemMatcher?: unknown }>(platform)?.problemMatcher ??
+        config.get<unknown>('problemMatcher');
+    return Array.isArray(matchers) ? matchers.length > 0 : !!matchers;
+}
+
 /** Leave task variable resolution to VS Code, including Windows executable lookup. */
 export function getProcessTaskEnvironment(
     task: vscode.Task,
@@ -991,26 +1053,8 @@ export function getProcessTaskEnvironment(
         // TaskProvider receives the definition without the built-in options field.
         // Read its configured spelling so VS Code's later merge replaces the same
         // PATH key that its executable resolver will select.
-        type ConfiguredTask = SimpleTaskDef & {
-            label?: string;
-            options?: vscode.ProcessExecutionOptions;
-            windows?: { options?: vscode.ProcessExecutionOptions };
-        };
         const config = vscode.workspace.getConfiguration('tasks', resource);
-        const definitions = config.inspect<ConfiguredTask[]>('tasks');
-        const candidates = [
-            ...(definitions?.workspaceFolderValue ?? []),
-            ...(definitions?.workspaceValue ?? []),
-            ...(definitions?.globalValue ?? []),
-        ].filter((candidate) => candidate.type === task.definition.type);
-        const configured =
-            candidates.find((candidate) => candidate.label === getConventionalTaskLabel(task)) ??
-            candidates.find((candidate) =>
-                // An auto-detected task can be customized under a different label.
-                ['command', 'args', 'compound'].every((key) =>
-                    isDeepStrictEqual(candidate[key], task.definition[key]),
-                ),
-            );
+        const configured = getConfiguredTask(task, config);
         const overriddenPathKeys = new Set<string>();
         let overriddenPath: string | undefined;
         for (const options of [

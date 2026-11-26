@@ -66,7 +66,7 @@ import { registerSPARKTaskWrappers } from './sparkCommands';
 import { registerAdaTaskWrappers } from './adaTaskCommands';
 import { askSPARKOptions, getLastSPARKOptions } from './sparkOptionsPicker';
 import {
-    DEFAULT_PROBLEM_MATCHERS,
+    SPARK_PROBLEM_MATCHERS,
     SimpleTaskDef,
     TASK_PROVE_SUPB_PLAIN_NAME,
     TASK_TYPE_SPARK,
@@ -1545,8 +1545,8 @@ export async function getEnclosingSymbol(
 /**
  * Command corresponding to the 'Prove' CodeLens provided on subprograms.
  *
- * It is implemented by fetching the 'Prove subbprogram' task and using it as a
- * template such that the User can customize the task to impact the CodeLens.
+ * It uses the 'Prove subprogram' task as a template so the User can customize
+ * its arguments. Diagnostics are displayed through SPARK problem matchers.
  *
  * Another option could have been to use the command
  * `workbench.action.tasks.runTask` with the name of the SPARK task as argument
@@ -1572,7 +1572,8 @@ async function sparkProveSubprogram(
     assert(task);
 
     /**
-     * Create a copy of the task.
+     * Copy the task with SPARK problem matchers to display diagnostics without
+     * opening the SARIF Viewer.
      */
     const newTask = new vscode.Task(
         { ...task.definition },
@@ -1580,14 +1581,7 @@ async function sparkProveSubprogram(
         task.name,
         task.source,
         undefined,
-        /**
-         * In some cases the task returned by the API has an empty list of
-         * problem matchers despite being configured with problem matchers in
-         * tasks.json. In that case use the default problem matcher to avoid an
-         * empty problem matcher list which would hide problems from the
-         * Problems view.
-         */
-        task.problemMatchers.length > 0 ? task.problemMatchers : DEFAULT_PROBLEM_MATCHERS,
+        SPARK_PROBLEM_MATCHERS,
     );
 
     /**

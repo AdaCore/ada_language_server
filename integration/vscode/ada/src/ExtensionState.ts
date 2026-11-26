@@ -51,6 +51,7 @@ import { adaExtState, logger } from './extension';
 import { GnatTaskProvider } from './gnatTaskProvider';
 import { initializeTesting } from './gnattest';
 import { GprTaskProvider } from './gprTaskProvider';
+import { getSarifExtAPI } from './sarif';
 import {
     applyLanguageOverrideToDocument,
     TERMINAL_ENV_SETTING_NAME,
@@ -69,6 +70,7 @@ import {
     createAdaTaskProvider,
     createSparkTaskProvider,
     getConventionalTaskLabel,
+    hasTaskProblemMatchers,
     showTaskError,
 } from './taskProviders';
 import { isGNATmetricTask } from '../test/utils';
@@ -1533,7 +1535,11 @@ async function openSARIFViewerIfNeeded(e: vscode.TaskProcessEndEvent) {
     if (definition && e.exitCode === 0) {
         const args = definition.args;
 
-        if (definition.type == TASK_TYPE_SPARK || isGnatSASSarifTask(task)) {
+        // SPARK tasks with problem matchers already display their diagnostics.
+        if (
+            (definition.type == TASK_TYPE_SPARK && !hasTaskProblemMatchers(task)) ||
+            isGnatSASSarifTask(task)
+        ) {
             const sarifExtAPI = await getSarifExtAPI();
 
             if (!sarifExtAPI) {
@@ -1615,36 +1621,4 @@ async function openSARIFViewerIfNeeded(e: vscode.TaskProcessEndEvent) {
             }
         }
     }
-}
-
-/**
- * This is the API of the SARIF extension, as defined at
- * https://github.com/microsoft/sarif-vscode-extension/blob/main/src/extension/index.d.ts
- *
- * Since the package is not available on npmjs.org for direct referencing, we
- * copy it here to benefit from typing.
- */
-interface SARIFExtAPI {
-    /**
-     * Note: If a log has been modified after open was opened, a close and
-     * re-open will be required to "refresh" that log.
-     *
-     * @param logs - An array of Uris to open.
-     */
-    openLogs(logs: vscode.Uri[]): Promise<void>;
-    closeLogs(
-        logs: vscode.Uri[],
-        _options?: unknown,
-        cancellationToken?: vscode.CancellationToken,
-    ): Promise<void>;
-    closeAllLogs(): Promise<void>;
-    selectByIndex(uri: vscode.Uri, runIndex: number, resultIndex: number): Promise<void>;
-    uriBases: ReadonlyArray<vscode.Uri>;
-    dispose(): void;
-}
-
-async function getSarifExtAPI(): Promise<SARIFExtAPI | undefined> {
-    const sarifExt = vscode.extensions.getExtension('ms-sarifvscode.sarif-viewer');
-    const sarifExtAPI = sarifExt ? ((await sarifExt.activate()) as SARIFExtAPI) : undefined;
-    return sarifExtAPI;
 }

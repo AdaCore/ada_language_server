@@ -989,6 +989,24 @@
                         "message": 4
                     }
                 ]
+            },
+            {
+                "name": "spark-error",
+                "label": "SPARK Error Problem Matcher",
+                "base": "$ada-error",
+                "source": "spark"
+            },
+            {
+                "name": "spark-warning",
+                "label": "SPARK Warning Problem Matcher",
+                "base": "$ada-warning",
+                "source": "spark"
+            },
+            {
+                "name": "spark-info",
+                "label": "SPARK Info Problem Matcher",
+                "base": "$ada-info",
+                "source": "spark"
             }
         ],
         "taskDefinitions": [
