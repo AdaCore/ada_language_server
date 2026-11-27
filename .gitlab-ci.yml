@@ -3,9 +3,14 @@ stages:
   - test
   - optional
   - check
+  - prepare_deploy
+  - deploy
 
 include:
   - component: $CI_SERVER_FQDN/it/gitlab-templates/gitleaks@~latest
+
+  # NPM bundles
+  - component: $CI_SERVER_FQDN/it/gitlab-templates/thirdparties-bundles@~latest
 
   # Issue check
   - component: $CI_SERVER_FQDN/eng/gitlab-templates/check-issue@~latest
@@ -111,6 +116,14 @@ include:
         - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
           when: manual
           allow_failure: true
+
+bundle-file-generation-from-variables:
+  services:
+    - cpu:1
+    - image:e3-node
+  before_script:
+    - !reference [.bundle-file-generation-template, before_script]
+    - npm --prefix integration/vscode/ada install --package-lock-only --ignore-scripts --no-audit
 
 pre-commit:
   before_script:
