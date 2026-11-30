@@ -220,10 +220,26 @@ A status bar item displaying the project-loading status and various useful comma
 
   ![Ada & SPARK Status Bar](media/status_bar.gif)
 
+## Ada & SPARK Sidebar
+
+Click the Ada logo in the Activity Bar to open the **Ada & SPARK** sidebar.
+It contains the **Project** and **Scenario** views, with Project first by
+default. Scenario becomes available after the extension starts.
+**GNATcoverage Annotations** remains in Explorer.
+
+You can drag either view's title to Explorer, the Secondary Side Bar, or
+another view container. You can also use **View: Move View** from the Command
+Palette. VS Code remembers your layout, so views you moved before upgrading
+may appear outside the Ada & SPARK sidebar.
+
+To restore a view to the Ada & SPARK sidebar, right-click its title and select
+**Reset Location**. **View: Reset View Locations** restores all views to their
+default locations, including views from other extensions.
+
 ## Project View
 
-The Ada & SPARK extension contributes a **Project** view in the VS Code Explorer
-sidebar. It shows the loaded GPR project in one of two layouts:
+The **Project** view in the [Ada & SPARK sidebar](#ada--spark-sidebar)
+shows the loaded GPR project in one of two layouts:
 [Files](#files-layout), the default, or [Unit Hierarchy](#unit-hierarchy-layout).
 Use [View As](#view-as) to switch layouts. The view description shows the
 project name and active layout.
@@ -381,9 +397,9 @@ analyze, and clean the project (see [Tasks](#tasks)).
 
 ## Scenario View
 
-The Ada & SPARK extension contributes a **Scenario** view in the VS Code
-Explorer sidebar, next to the Project view. It lists the scenario (external)
-variables declared in the loaded project tree, along with each variable's
+The **Scenario** view in the [Ada & SPARK sidebar](#ada--spark-sidebar)
+lists the scenario (external) variables declared in the loaded project tree,
+along with each variable's
 currently resolved value.
 
 ![Scenario View](media/scenario_view.gif)

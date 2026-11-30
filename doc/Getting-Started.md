@@ -127,9 +127,15 @@ value.
 
 ![Ada Settings View](media/settings.png)
 
-The extension also contributes a **Project** view in the Explorer sidebar, showing the structure of the loaded GPR project as a tree. Its toolbar also gives access to the `Ada: Open Project...` command:
+Click the Ada logo in the Activity Bar to open the **Ada & SPARK** sidebar.
+Its **Project** view shows the structure of the loaded GPR project as a tree.
+The toolbar also gives access to the `Ada: Open Project...` command:
 
-![Project View Toolbar](media/project-view-toolbar.png)
+![Project and Scenario views in the Ada & SPARK sidebar](media/project-view.png)
+
+The sidebar also contains the **Scenario** view for changing project scenario
+variables. See [Ada & SPARK Sidebar](./vscode-ug.md#ada--spark-sidebar) for
+details, including how to move the views or restore their default location.
 
 ### Environment configuration
 
