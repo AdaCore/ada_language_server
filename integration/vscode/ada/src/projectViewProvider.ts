@@ -20,7 +20,12 @@ import type { Protocol2CodeConverter } from 'vscode-languageclient';
 import { ProjectViewInformation, UnitHierarchyInformation } from './projectViewData';
 import { ProjectFileTree } from './projectFileTree';
 import { ProjectUnitTree } from './projectUnitTree';
-import { ProjectViewItem, ProjectViewMode, ProjectViewNode } from './projectViewTree';
+import {
+    ProjectViewItem,
+    ProjectViewMode,
+    ProjectViewNode,
+    ProjectViewSortOrder,
+} from './projectViewTree';
 
 // Keep the existing exports available to commands and extension clients.
 export * from './projectViewData';
@@ -31,16 +36,21 @@ export { ProjectViewDragAndDropController, PROJECT_VIEW_MIME_TYPE } from './proj
  * Reads the Project View display preferences from the VS Code settings.
  *
  * These preferences are cached on the provider, so they must be re-read
- * whenever the corresponding settings change, be it through the View Options
+ * whenever the corresponding settings change, be it through a Project View
  * quick-pick or directly through the VS Code Settings UI.
  */
 function readViewSettingsFromConfig() {
     const config = vscode.workspace.getConfiguration('ada');
+    const sortOrder = config.get<ProjectViewSortOrder>('projectView.sortOrder');
     return {
         mode: config.get<ProjectViewMode>('projectView.mode', ProjectViewMode.FILES),
         flatMode: config.get<boolean>('projectView.flatMode', false),
         showObjectDirs: config.get<boolean>('projectView.showObjectDirectories', false),
         showRuntimeFiles: config.get<boolean>('projectView.showRuntimeFiles', false),
+        sortOrder:
+            sortOrder && Object.values(ProjectViewSortOrder).includes(sortOrder)
+                ? sortOrder
+                : ProjectViewSortOrder.NAME_ASCENDING,
     };
 }
 
@@ -69,6 +79,8 @@ export class ProjectViewProvider
     public showObjectDirs = false;
     /** When true, the runtime project (if returned by the server) is shown */
     public showRuntimeFiles = false;
+    /** Sort order shared by the file and unit layouts. */
+    public sortOrder = ProjectViewSortOrder.NAME_ASCENDING;
 
     /**
      * @param converter - The language client's converter, used by the unit tree
@@ -163,11 +175,17 @@ export class ProjectViewProvider
     /**
      * Updates the display preferences, preserving file-only options in unit mode.
      */
-    setViewSettings(flatMode: boolean, showObjectDirs: boolean, showRuntimeFiles: boolean): void {
+    setViewSettings(
+        flatMode: boolean,
+        showObjectDirs: boolean,
+        showRuntimeFiles: boolean,
+        sortOrder = this.sortOrder,
+    ): void {
         this.flatMode = flatMode;
         this.showObjectDirs = showObjectDirs;
         this.showRuntimeFiles = showRuntimeFiles;
-        this.fileTree.setViewSettings(flatMode, showObjectDirs, showRuntimeFiles);
+        this.sortOrder = sortOrder;
+        this.fileTree.setViewSettings(flatMode, showObjectDirs, showRuntimeFiles, sortOrder);
         this.refreshUnitTree();
         this._onDidChangeTreeData.fire();
     }
@@ -178,7 +196,12 @@ export class ProjectViewProvider
      */
     applyViewSettingsFromConfig(): void {
         const settings = readViewSettingsFromConfig();
-        this.setViewSettings(settings.flatMode, settings.showObjectDirs, settings.showRuntimeFiles);
+        this.setViewSettings(
+            settings.flatMode,
+            settings.showObjectDirs,
+            settings.showRuntimeFiles,
+            settings.sortOrder,
+        );
         this.setMode(
             settings.mode === ProjectViewMode.UNIT_HIERARCHY
                 ? ProjectViewMode.UNIT_HIERARCHY
@@ -192,6 +215,7 @@ export class ProjectViewProvider
             this.unitHierarchyInfo,
             this.showRuntimeFiles,
             this.filterString,
+            this.sortOrder,
         );
     }
 

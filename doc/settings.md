@@ -98,6 +98,7 @@ Settings taken into account only from the Ada & SPARK VS Code extension:
 * [trace.server](#traceserver)
 * [metricThresholds](#metricthresholds)
 * [projectView.mode](#projectviewmode)
+* [projectView.sortOrder](#projectviewsortorder)
 * [projectView.flatMode](#projectviewflatmode)
 * [projectView.showObjectDirectories](#projectviewshowobjectdirectories)
 * [projectView.showRuntimeFiles](#projectviewshowruntimefiles)
@@ -203,6 +204,16 @@ other sources under **Other Sources**. The **View As** submenu in the Project
 view's **⋯** menu saves the selection for the current workspace. Set
 `ada.projectView.mode` in **User Settings** for a default across workspaces;
 workspace settings take precedence. See [View As](vscode-ug.md#view-as).
+This is a VS Code-only setting.
+
+### projectView.sortOrder
+
+Selects the order of names in both Project view layouts: `nameAscending`
+(the default), `nameDescending`, or `projectOrder`. Name sorting ignores case
+and compares numbers naturally. Project Order uses the order supplied by the
+project model. All choices preserve the hierarchy and existing semantic groups.
+The **⋯ → Sort By...** menu action saves the choice in User Settings, or updates
+an existing workspace override. See [Sorting](vscode-ug.md#sorting).
 This is a VS Code-only setting.
 
 ### projectView.flatMode

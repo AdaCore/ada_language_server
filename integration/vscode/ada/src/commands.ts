@@ -36,6 +36,7 @@ import {
     CMD_SET_PROJECT_VIEW_FILTER,
     CMD_UNSET_PROJECT_VIEW_FILTER,
     CMD_PROJECT_VIEW_OPTIONS,
+    CMD_PROJECT_VIEW_SORT_BY,
     CMD_PROJECT_VIEW_SHOW_FILES,
     CMD_PROJECT_VIEW_SHOW_UNITS,
     CMD_PROJECT_VIEW_REVEAL_IN_EXPLORER,
@@ -84,7 +85,7 @@ import {
 import { Hierarchy } from './visualizerTypes';
 import { createHelloWorldProject, walkthroughStartDebugging } from './walkthrough';
 import { CMD_INSTALL_ALIRE, installAndSetupAlire } from './alire';
-import { ProjectViewItem, ProjectViewMode } from './projectViewTree';
+import { ProjectViewItem, ProjectViewMode, ProjectViewSortOrder } from './projectViewTree';
 import { filterReferences, findReferences, showAllReferences } from './referencesProvider';
 import {
     Raw_ScenarioVariablesResponse,
@@ -210,6 +211,9 @@ export function registerCommands(context: vscode.ExtensionContext, clients: Exte
     );
     context.subscriptions.push(
         vscode.commands.registerCommand(CMD_PROJECT_VIEW_OPTIONS, showProjectViewOptions),
+    );
+    context.subscriptions.push(
+        vscode.commands.registerCommand(CMD_PROJECT_VIEW_SORT_BY, sortProjectView),
     );
     context.subscriptions.push(
         vscode.commands.registerCommand(CMD_PROJECT_VIEW_SHOW_FILES, () =>
@@ -1709,6 +1713,45 @@ async function setProjectViewMode(mode: ProjectViewMode): Promise<void> {
                 : vscode.ConfigurationTarget.Global,
         );
     provider.setMode(mode);
+}
+
+/** Selects a sort order without changing the view when the picker is cancelled. */
+async function sortProjectView(): Promise<void> {
+    const provider = adaExtState.projectViewProvider;
+    if (!provider) return;
+
+    // Show the quick picker with all the sorting options
+    const items = [
+        { label: 'Name (A–Z)', sortOrder: ProjectViewSortOrder.NAME_ASCENDING },
+        { label: 'Name (Z–A)', sortOrder: ProjectViewSortOrder.NAME_DESCENDING },
+        {
+            label: 'Project Order',
+            detail: 'Use the order supplied by the project model',
+            sortOrder: ProjectViewSortOrder.PROJECT_ORDER,
+        },
+    ].map((item) => ({
+        ...item,
+        description: item.sortOrder === provider.sortOrder ? 'Current' : undefined,
+    }));
+    const selected = await vscode.window.showQuickPick(items, {
+        placeHolder: 'Sort Project View by',
+    });
+
+    // Do nothing if the sorting order did not change.
+    if (!selected || selected.sortOrder === provider.sortOrder) return;
+
+    const config = vscode.workspace.getConfiguration('ada');
+
+    // Keep an existing workspace override effective. Otherwise save the choice
+    // in user settings so other workspaces use it too. The configuration change
+    // listener refreshes both layouts from the resolved settings.
+    await config.update(
+        'projectView.sortOrder',
+        selected.sortOrder,
+        config.inspect('projectView.sortOrder')?.workspaceValue !== undefined
+            ? vscode.ConfigurationTarget.Workspace
+            : vscode.ConfigurationTarget.Global,
+    );
 }
 
 /**

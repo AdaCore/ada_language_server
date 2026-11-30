@@ -412,6 +412,27 @@
                         ],
                         "description": "Choose the layout of the Project view."
                     },
+                    "ada.projectView.sortOrder": {
+                        "scope": "window",
+                        "type": "string",
+                        "enum": [
+                            "nameAscending",
+                            "nameDescending",
+                            "projectOrder"
+                        ],
+                        "enumItemLabels": [
+                            "Name (A–Z)",
+                            "Name (Z–A)",
+                            "Project Order"
+                        ],
+                        "default": "nameAscending",
+                        "enumDescriptions": [
+                            "Sort names in ascending order within each group.",
+                            "Sort names in descending order within each group.",
+                            "Use the order supplied by the project model within each group."
+                        ],
+                        "description": "Choose the sorting order for both Project view layouts. The hierarchy and semantic groups are preserved."
+                    },
                     "ada.projectView.flatMode": {
                         "scope": "window",
                         "type": "boolean",
@@ -1463,6 +1484,12 @@
                 "category": "Ada"
             },
             {
+                "command": "ada.projectView.sortBy",
+                "title": "Sort By...",
+                "category": "Ada Project View",
+                "icon": "$(list-ordered)"
+            },
+            {
                 "command": "als-open-project-file",
                 "title": "Edit current project file",
                 "category": "Ada"
@@ -1962,6 +1989,11 @@
                 {
                     "command": "ada.projectView.viewOptions",
                     "group": "1_layout@2",
+                    "when": "view == projectView && ADA_PROJECT_CONTEXT"
+                },
+                {
+                    "command": "ada.projectView.sortBy",
+                    "group": "1_layout@3",
                     "when": "view == projectView && ADA_PROJECT_CONTEXT"
                 },
                 {

@@ -21,7 +21,9 @@ import { ProjectEntry, ProjectViewInformation, ProjectSourceInfo } from './proje
 import {
     ProjectViewItem,
     ProjectViewItemKind,
+    ProjectViewSortOrder,
     ProjectViewTree,
+    compareProjectViewNames,
     normalizeFsPath,
     buildSourcesByDir,
     createSourceFileItem,
@@ -35,6 +37,7 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
     /** Cached and parsed project view information, set externally by ExtensionState */
     private projectViewInfo: ProjectViewInformation | undefined;
     private filterString: string = '';
+    private sortOrder = ProjectViewSortOrder.NAME_ASCENDING;
 
     /** When true, all projects are shown as a flat list instead of a hierarchy */
     public flatMode: boolean = false;
@@ -221,18 +224,41 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
     }
 
     /**
-     * Retrieves the children of a given element in the Project View.
-     * If no element is provided, this returns the root project as the only child.
-     * If an element is provided but it has no project id and is not a source file,
-     * this returns an empty array.
-     * Otherwise, retrieves the children (sub-projects and source files) of the project.
+     * Returns visible children in the selected order. Group order stays fixed
+     * in all sort modes, with the root first and runtime last in flat mode.
      *
-     * @param element - The ProjectViewItem for which to retrieve children,
-     * or undefined to retrieve the root project
-     * @returns A promise that resolves to an array of ProjectViewItem
-     * representing the children of the given element
+     * @param element - The item for which to retrieve children, or undefined
+     * to retrieve the root-level items
+     * @returns An array of visible children in the selected sort order
      */
     getChildren(element?: ProjectViewItem): ProjectViewItem[] {
+        const items = this.getUnsortedChildren(element);
+        const rank = (item: ProjectViewItem): number => {
+            switch (item.itemKind) {
+                case ProjectViewItemKind.ROOT_PROJECT:
+                    return 0;
+                case ProjectViewItemKind.SOURCE_DIRECTORY:
+                    return 1;
+                case ProjectViewItemKind.OBJECT_DIRECTORY:
+                    return 2;
+                case ProjectViewItemKind.SUB_PROJECT:
+                    return 3;
+                case ProjectViewItemKind.SOURCE_FILE:
+                    return 4;
+                case ProjectViewItemKind.RUNTIME_PROJECT:
+                    return 5;
+            }
+        };
+        // Sort only the newly built item array, leaving the cached ALS data unchanged.
+        // PROJECT_ORDER can then preserve the original order within each group.
+        return items.sort(
+            (left, right) =>
+                rank(left) - rank(right) || compareProjectViewNames(left, right, this.sortOrder),
+        );
+    }
+
+    /** Builds visible children in the order returned by the ALS within each group. */
+    private getUnsortedChildren(element?: ProjectViewItem): ProjectViewItem[] {
         // Source files have no children
         if (element?.itemKind === ProjectViewItemKind.SOURCE_FILE) {
             return [];
@@ -276,10 +302,7 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
             if (this.flatMode) {
                 // Flat mode: show all projects as a flat list, root project first
                 const rootId = this.projectViewInfo.root_project_id;
-                const sortedEntries = [...this.projectViewInfo.projects.values()].sort((a, b) =>
-                    a.project.id === rootId ? -1 : b.project.id === rootId ? 1 : 0,
-                );
-                for (const entry of sortedEntries) {
+                for (const entry of this.projectViewInfo.projects.values()) {
                     const projectUri = vscode.Uri.file(entry.project.file_name);
                     const isRoot = entry.project.id === rootId;
                     roots.push(
@@ -555,10 +578,17 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
      * @param flatMode - Show all projects as a flat list instead of a hierarchy
      * @param showObjectDirs - Show object directories as children of each project
      * @param showRuntimeFiles - Show the runtime project (when available from the server)
+     * @param sortOrder - Sort names within each group or preserve the original ALS order
      */
-    setViewSettings(flatMode: boolean, showObjectDirs: boolean, showRuntimeFiles: boolean): void {
+    setViewSettings(
+        flatMode: boolean,
+        showObjectDirs: boolean,
+        showRuntimeFiles: boolean,
+        sortOrder = this.sortOrder,
+    ): void {
         this.flatMode = flatMode;
         this.showObjectDirs = showObjectDirs;
         this.showRuntimeFiles = showRuntimeFiles;
+        this.sortOrder = sortOrder;
     }
 }

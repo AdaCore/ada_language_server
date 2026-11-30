@@ -56,6 +56,38 @@ export enum ProjectViewMode {
     UNIT_HIERARCHY = 'units',
 }
 
+/** The order of nodes within each layout's semantic groups. */
+export enum ProjectViewSortOrder {
+    NAME_ASCENDING = 'nameAscending',
+    NAME_DESCENDING = 'nameDescending',
+    PROJECT_ORDER = 'projectOrder',
+}
+
+/**
+ * Used to compare names using the default locale and ignoring letter case.
+ * Numbers use natural order, so file2 comes before file10.
+ * Reused by both layouts to keep their name sorting consistent.
+ */
+const projectViewNameCollator = new Intl.Collator(undefined, {
+    numeric: true,
+    sensitivity: 'base',
+});
+
+/**
+ * Compares names after the layout has compared group ranks.
+ * Returning zero for PROJECT_ORDER lets the stable array sort
+ * preserve the original ALS order within each group.
+ */
+export function compareProjectViewNames(
+    left: ProjectViewNode,
+    right: ProjectViewNode,
+    sortOrder: ProjectViewSortOrder,
+): number {
+    if (sortOrder === ProjectViewSortOrder.PROJECT_ORDER) return 0;
+    const result = projectViewNameCollator.compare(left.label, right.label);
+    return sortOrder === ProjectViewSortOrder.NAME_DESCENDING ? -result : result;
+}
+
 /**
  * The kind of a project view item that represents a file or directory in the project.
  * This is a subset of ProjectViewItemKind that only includes items that correspond
