@@ -2237,14 +2237,13 @@
                     "contextualTitle": "Ada & SPARK",
                     "icon": "$(list-selection)",
                     "when": "ADA_PROJECT_CONTEXT"
-                }
-            ],
-            "explorer": [
+                },
                 {
                     "id": "gnatcovAnnotations",
                     "name": "GNATcoverage Annotations",
+                    "contextualTitle": "Ada & SPARK",
                     "icon": "$(shield)",
-                    "when": "ADA_PROJECT_CONTEXT"
+                    "when": "ADA_PROJECT_CONTEXT && gnatcovHasAnnotations"
                 }
             ]
         },

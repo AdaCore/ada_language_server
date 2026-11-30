@@ -223,11 +223,11 @@ A status bar item displaying the project-loading status and various useful comma
 ## Ada & SPARK Sidebar
 
 Click the Ada logo in the Activity Bar to open the **Ada & SPARK** sidebar.
-It contains the **Project** and **Scenario** views, with Project first by
-default. Scenario becomes available after the extension starts.
-**GNATcoverage Annotations** remains in Explorer.
+It contains the **Project**, **Scenario**, and **GNATcoverage Annotations**
+views, in that order by default. Scenario becomes available after the extension
+starts. GNATcoverage Annotations appears only when there are annotations to show.
 
-You can drag either view's title to Explorer, the Secondary Side Bar, or
+You can drag any view's title to Explorer, the Secondary Side Bar, or
 another view container. You can also use **View: Move View** from the Command
 Palette. VS Code remembers your layout, so views you moved before upgrading
 may appear outside the Ada & SPARK sidebar.

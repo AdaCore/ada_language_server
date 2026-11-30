@@ -4,7 +4,7 @@
 section below it for the last release. -->
 ## \<next>
 
-* VS Code's **Project** and **Scenario** views now open from the **Ada & SPARK** entry in the Activity Bar, using the Ada logo. GNATcoverage Annotations stays in Explorer. Views can still be moved to suit your layout; see [Ada & SPARK Sidebar](./doc/vscode-ug.md#ada--spark-sidebar).
+* VS Code's **Project**, **Scenario**, and **GNATcoverage Annotations** views now open from the **Ada & SPARK** entry in the Activity Bar, using the Ada logo. GNATcoverage Annotations appears only when there are annotations to show. Views can still be moved to suit your layout; see [Ada & SPARK Sidebar](./doc/vscode-ug.md#ada--spark-sidebar).
 * VS Code's Project view now offers a **Unit Hierarchy** layout, grouping Ada library units with their specifications, bodies, separates, and child units. Switch between **Files** and **Unit Hierarchy** through **View As** in the view's **⋯** menu. See [Project View](./doc/vscode-ug.md#project-view).
 * VS Code's Project view now supports alphabetical, reverse alphabetical, and original project order. See [Sorting](./doc/vscode-ug.md#sorting).
 * VS Code's `Ada: Find All References` now labels results by kind, including `read`, `write`, and `call`, and lets you filter by kind in the `References` view. See [Navigating references](./doc/vscode-ug.md#navigating-references).
