@@ -44,8 +44,7 @@ package body LSP.Ada_Semantic_Diagnostics is
    -- Execute --
    -------------
 
-   overriding
-   procedure Execute
+   overriding procedure Execute
      (Self   : in out Semantic_Diagnostics_Job;
       Client :
         in out LSP.Client_Message_Receivers.Client_Message_Receiver'Class;
@@ -156,6 +155,14 @@ package body LSP.Ada_Semantic_Diagnostics is
             Unit    : constant Analysis_Unit := Context.Get_AU (File);
             Start   : Ada_Node := Unit.Root;
          begin
+            if Unit in No_Analysis_Unit or Start.Is_Null then
+               Me_Debug.Trace
+                 ("Cancelling semantic diagnostics job for "
+                  & Self.File_Name.Display_Base_Name
+                  & " as no context could be found.");
+               Status := LSP.Server_Jobs.Done;
+               return;
+            end if;
             --  For a partial check, start at a node containing the first
             --  edit. This avoids walking the whole file just to check the
             --  changed declaration.
@@ -188,29 +195,30 @@ package body LSP.Ada_Semantic_Diagnostics is
                   --  the file.
                   if not Node.Is_Null then
                      Start := Node;
+
+                     Self.Traversal_Range :=
+                       (Is_Set => True,
+                        Value  => Document.To_A_Range (Start.Sloc_Range));
+
+                     --  Check the whole file if an edit extends outside this
+                     --  node. Compare LSP positions without looking up lines in
+                     --  the text. For example, an edit can end on line 10 even
+                     --  though deleting text makes the file end on line 8.
+                     for R of Self.Ranges loop
+                        if not LSP.Utils.In_Range
+                                 (R.start, Self.Traversal_Range.Value)
+                          or else
+                            not LSP.Utils.In_Range
+                                  (R.an_end, Self.Traversal_Range.Value)
+                        then
+                           Start := Unit.Root;
+                           Self.Traversal_Range.Value :=
+                             Document.To_A_Range (Start.Sloc_Range);
+                           exit;
+                        end if;
+                     end loop;
+
                   end if;
-
-                  Self.Traversal_Range :=
-                    (Is_Set => True,
-                     Value  => Document.To_A_Range (Start.Sloc_Range));
-
-                  --  Check the whole file if an edit extends outside this
-                  --  node. Compare LSP positions without looking up lines in
-                  --  the text. For example, an edit can end on line 10 even
-                  --  though deleting text makes the file end on line 8.
-                  for R of Self.Ranges loop
-                     if not LSP.Utils.In_Range
-                       (R.start, Self.Traversal_Range.Value)
-                       or else
-                         not LSP.Utils.In_Range
-                           (R.an_end, Self.Traversal_Range.Value)
-                     then
-                        Start := Unit.Root;
-                        Self.Traversal_Range.Value :=
-                          Document.To_A_Range (Start.Sloc_Range);
-                        exit;
-                     end if;
-                  end loop;
                end;
 
                Me_Debug.Trace

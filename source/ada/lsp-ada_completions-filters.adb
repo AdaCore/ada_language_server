@@ -21,8 +21,8 @@ package body LSP.Ada_Completions.Filters is
 
    function Kind
      (Token : Libadalang.Common.Token_Reference)
-       return Libadalang.Common.Token_Kind
-         is (Libadalang.Common.Kind (Libadalang.Common.Data (Token)));
+      return Libadalang.Common.Token_Kind
+   is (Libadalang.Common.Kind (Libadalang.Common.Data (Token)));
 
    ----------------
    -- Initialize --
@@ -31,10 +31,10 @@ package body LSP.Ada_Completions.Filters is
    procedure Initialize
      (Self  : in out Filter;
       Token : Libadalang.Common.Token_Reference;
-      Node  :        Libadalang.Analysis.Ada_Node) is
+      Node  : Libadalang.Analysis.Ada_Node) is
    begin
       Self.Token := Token;
-      Self.Node  := Node;
+      Self.Node := Node;
    end Initialize;
 
    ------------------
@@ -47,7 +47,8 @@ package body LSP.Ada_Completions.Filters is
       if not Self.Is_End_Label.Is_Set then
          declare
             Parent : constant Libadalang.Analysis.Ada_Node :=
-              (if Self.Node.Is_Null then Self.Node
+              (if Self.Node.Is_Null
+               then Self.Node
                else Skip_Dotted_Names (Self.Node.Parent));
             --  Skip the outermost dotted name enclosing Node.Parent, so
             --  that when completing in a situation such as the following:
@@ -69,10 +70,14 @@ package body LSP.Ada_Completions.Filters is
                Self.Is_End_Label := LSP.Constants.True;
 
             elsif Libadalang.Common.Previous
-                (Self.Token, Exclude_Trivia => True) /=  No_Token
-              and then Is_End_Token
-                (Libadalang.Common.Previous
-                   (Self.Token, Exclude_Trivia => True))
+                    (Self.Token,
+                     Exclude_Trivia => True)
+              /= No_Token
+              and then
+                Is_End_Token
+                  (Libadalang.Common.Previous
+                     (Self.Token,
+                      Exclude_Trivia => True))
             then
                Self.Is_End_Label := LSP.Constants.True;
 
@@ -90,8 +95,7 @@ package body LSP.Ada_Completions.Filters is
    -- Is_Numeric_Literal --
    ------------------------
 
-   function Is_Numeric_Literal (Self : in out Filter'Class) return Boolean
-   is
+   function Is_Numeric_Literal (Self : in out Filter'Class) return Boolean is
       use all type Libadalang.Common.Token_Kind;
 
       First : Libadalang.Common.Token_Reference := Self.Token;
@@ -183,7 +187,7 @@ package body LSP.Ada_Completions.Filters is
 
             Token_Kind : constant Libadalang.Common.Token_Kind :=
               Kind (Self.Token);
-            Parent : Libadalang.Analysis.Ada_Node :=
+            Parent     : Libadalang.Analysis.Ada_Node :=
               (if Self.Node.Is_Null then Self.Node else Self.Node.Parent);
          begin
             --  Get the outermost dotted name of which node is a prefix, so
@@ -196,15 +200,15 @@ package body LSP.Ada_Completions.Filters is
             --  We want the DottedName rather than the Id so as to get the
             --  proper completions (all elements in the "Ada" namespace).
 
-            while not Parent.Is_Null
-              and then Parent.Kind = Ada_Dotted_Name
+            while not Parent.Is_Null and then Parent.Kind = Ada_Dotted_Name
             loop
                Parent := Parent.Parent;
             end loop;
 
             Self.Is_Attribute :=
               (True,
-               Token_Kind = Ada_Tick or else
+               Token_Kind = Ada_Tick
+               or else
                  (not Parent.Is_Null
                   and then Parent.Kind = Ada_Attribute_Ref));
          end;
@@ -222,8 +226,8 @@ package body LSP.Ada_Completions.Filters is
    begin
       if not Self.Is_Aspect.Is_Set then
 
-         if Libadalang.Common.Previous
-               (Self.Token, Exclude_Trivia => True) = No_Token
+         if Self.Node.Is_Null
+           or Self.Token.Previous (Exclude_Trivia => True) = No_Token
          then
             Self.Is_Aspect := (True, False);
             return Self.Is_Aspect.Value;
@@ -231,9 +235,11 @@ package body LSP.Ada_Completions.Filters is
 
          declare
             Token_Kind : constant Libadalang.Common.Token_Kind :=
-              Kind (Libadalang.Common.Previous
-                    (Self.Token, Exclude_Trivia => True));
-            Parent : Libadalang.Analysis.Ada_Node :=
+              Kind
+                (Libadalang.Common.Previous
+                   (Self.Token,
+                    Exclude_Trivia => True));
+            Parent     : Libadalang.Analysis.Ada_Node :=
               (if Self.Node.Is_Null then Self.Node else Self.Node.Parent);
          begin
             --  Get the outermost dotted name of which node is a prefix, so
@@ -246,15 +252,15 @@ package body LSP.Ada_Completions.Filters is
             --  We want the DottedName rather than the Id so as to get the
             --  proper completions (all elements in the "Ada" namespace).
 
-            while not Parent.Is_Null
-              and then Parent.Kind = Ada_Dotted_Name
+            while not Parent.Is_Null and then Parent.Kind = Ada_Dotted_Name
             loop
                Parent := Parent.Parent;
             end loop;
 
             Self.Is_Aspect :=
               (True,
-               Token_Kind = Ada_With and then
+               Token_Kind = Ada_With
+               and then
                  (Self.Node.Kind in Ada_Aspect_Spec_Range
                   or else
                     (not Parent.Is_Null
@@ -278,9 +284,7 @@ package body LSP.Ada_Completions.Filters is
             Token_Kind : constant Libadalang.Common.Token_Kind :=
               Kind (Self.Token);
          begin
-            Self.Is_Semicolon :=
-              (True,
-               Token_Kind = Ada_Semicolon);
+            Self.Is_Semicolon := (True, Token_Kind = Ada_Semicolon);
          end;
       end if;
 
@@ -300,9 +304,7 @@ package body LSP.Ada_Completions.Filters is
             Token_Kind : constant Libadalang.Common.Token_Kind :=
               Kind (Self.Token);
          begin
-            Self.Is_Comma :=
-              (True,
-               Token_Kind = Ada_Comma);
+            Self.Is_Comma := (True, Token_Kind = Ada_Comma);
          end;
       end if;
 
@@ -314,16 +316,16 @@ package body LSP.Ada_Completions.Filters is
    -------------------------
 
    function Is_Open_Parenthesis
-      (Self           : in out Filter'Class;
-       Exclude_Trivia : Boolean := True) return Boolean
-   is
+     (Self           : in out Filter'Class;
+      Exclude_Trivia : Boolean := True) return Boolean is
    begin
       if not Self.Is_Open_Parenthesis.Is_Set then
          declare
             use all type Libadalang.Common.Token_Kind;
             use all type Libadalang.Common.Token_Reference;
 
-            Token_Kind : constant Libadalang.Common.Token_Kind := Self.Token.Data.Kind;
+            Token_Kind : constant Libadalang.Common.Token_Kind :=
+              Self.Token.Data.Kind;
          begin
             Self.Is_Open_Parenthesis := (True, Token_Kind = Ada_Par_Open);
 
@@ -335,13 +337,12 @@ package body LSP.Ada_Completions.Filters is
                declare
                   Previous_Token :
                     constant Libadalang.Common.Token_Reference :=
-                    Self.Token.Previous (Exclude_Trivia => True);
+                      Self.Token.Previous (Exclude_Trivia => True);
                begin
                   Self.Is_Open_Parenthesis :=
                     (True,
                      Previous_Token /= Libadalang.Common.No_Token
-                     and then Previous_Token.Data.Kind =
-                       Ada_Par_Open);
+                     and then Previous_Token.Data.Kind = Ada_Par_Open);
                end;
             end if;
          end;
