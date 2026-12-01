@@ -31,6 +31,7 @@ import {
     AnnotationNode,
     AnnotationTreeItem,
     ExternalAnnotationTreeProvider,
+    FileNode,
 } from './extAnnotationsTree';
 import { ProjectViewProvider } from './projectViewProvider';
 import {
@@ -264,6 +265,27 @@ export class ExtensionState {
             treeDataProvider: this.externalAnnotationsTree,
         });
 
+        let annotationsRevision = 0;
+        const updateAnnotationsVisibility = async () => {
+            const revision = ++annotationsRevision;
+            let hasAnnotations = false;
+            try {
+                const roots = await this.externalAnnotationsTree.getChildren();
+                hasAnnotations = roots.some((node) => node instanceof FileNode);
+            } catch (error) {
+                logger.debug(`Could not refresh annotation view visibility: ${String(error)}`);
+            }
+
+            // Ignore results from older project or annotation changes.
+            if (revision === annotationsRevision) {
+                await vscode.commands.executeCommand(
+                    'setContext',
+                    'gnatcovHasAnnotations',
+                    hasAnnotations,
+                );
+            }
+        };
+
         const refreshAnnotations = () => {
             this.externalAnnotationsTree.refresh();
             return this.externalAnnotations.refresh();
@@ -284,7 +306,12 @@ export class ExtensionState {
         this.context.subscriptions.push(
             annotationsTreeView,
             this.externalAnnotationsTree,
+            // Query the tree even while hidden, so its first annotation can show it.
+            this.externalAnnotationsTree.onDidChangeTreeData(() => {
+                void updateAnnotationsVisibility();
+            }),
             new vscode.Disposable(() => {
+                annotationsRevision++;
                 annotationWatcher?.dispose();
             }),
 
@@ -338,6 +365,8 @@ export class ExtensionState {
                 },
             ),
         );
+
+        void updateAnnotationsVisibility();
 
         // Override VS Code's language detection for source files whose
         // language is reported by the GPR project (e.g. Ada files that do

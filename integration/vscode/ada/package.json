@@ -2214,24 +2214,36 @@
                 ]
             }
         ],
+        "viewsContainers": {
+            "activitybar": [
+                {
+                    "id": "ada-explorer",
+                    "title": "Ada & SPARK",
+                    "icon": "icons/ada-activity-bar.svg"
+                }
+            ]
+        },
         "views": {
-            "explorer": [
+            "ada-explorer": [
                 {
                     "id": "projectView",
                     "name": "Project",
+                    "contextualTitle": "Ada & SPARK",
                     "icon": "$(project)"
                 },
                 {
                     "id": "scenarioView",
                     "name": "Scenario",
+                    "contextualTitle": "Ada & SPARK",
                     "icon": "$(list-selection)",
                     "when": "ADA_PROJECT_CONTEXT"
                 },
                 {
                     "id": "gnatcovAnnotations",
                     "name": "GNATcoverage Annotations",
+                    "contextualTitle": "Ada & SPARK",
                     "icon": "$(shield)",
-                    "when": "ADA_PROJECT_CONTEXT"
+                    "when": "ADA_PROJECT_CONTEXT && gnatcovHasAnnotations"
                 }
             ]
         },
