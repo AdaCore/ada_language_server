@@ -39,13 +39,14 @@ package body LSP.Ada_Completions.Names is
    is
       use all type Libadalang.Analysis.Base_Id;
       use all type Libadalang.Common.Ada_Node_Kind_Type;
+      use type Langkit_Support.Slocs.Line_Number;
       use type Libadalang.Common.Token_Kind;
       use type Libadalang.Common.Token_Reference;
 
-      Parent   : Libadalang.Analysis.Ada_Node;
+      Parent : Libadalang.Analysis.Ada_Node;
       --  The parent of the node to complete.
 
-      Sibling  : Libadalang.Analysis.Ada_Node;
+      Sibling : Libadalang.Analysis.Ada_Node;
       --  The right sibling of the node to complete.
 
       Dotted_Node : Libadalang.Analysis.Ada_Node := Node;
@@ -57,19 +58,23 @@ package body LSP.Ada_Completions.Names is
       --  - CallStmt
       --     - Dotted_Name
       --  - ErrorStmt/LoopStmt/etc.
-      Previous_Token : constant Libadalang.Common.Token_Reference :=
+      Previous_Token        : constant Libadalang.Common.Token_Reference :=
         Libadalang.Common.Previous
-          (Token, Exclude_Trivia => True);
+          (Token,
+           Exclude_Trivia => True);
       Error_Dotted_Recovery : constant Boolean :=
         Libadalang.Analysis.Is_Keyword
           (Token   => Token,
            Version => Libadalang.Common.Ada_2022)
         and then
-          (Previous_Token /= Libadalang.Common.No_Token and then
-           Libadalang.Common.Kind (Libadalang.Common.Data (Previous_Token))
-           = Libadalang.Common.Ada_Dot);
+          (Previous_Token /= Libadalang.Common.No_Token
+           and then
+             Libadalang.Common.Kind (Libadalang.Common.Data (Previous_Token))
+             = Libadalang.Common.Ada_Dot);
    begin
-      Result := (Ada_Completions.Name_Map, others => <>);
+      Result :=
+        (Ada_Completions.Name_Map,
+         others => <>);
 
       --  Get the outermost dotted name of which node is a prefix, so that when
       --  completing in a situation such as the following:
@@ -81,8 +86,10 @@ package body LSP.Ada_Completions.Names is
       --  the DottedName rather than the Id so as to get the proper completions
       --  (all elements in the "Ada" namespace).
 
-      while not Dotted_Node.Is_Null and then Dotted_Node.Kind in
-        Libadalang.Common.Ada_Single_Tok_Node | Ada_Dotted_Name
+      while not Dotted_Node.Is_Null
+        and then
+          Dotted_Node.Kind
+          in Libadalang.Common.Ada_Single_Tok_Node | Ada_Dotted_Name
       loop
          if Dotted_Node.Parent.Kind = Ada_Dotted_Name
            and then Dotted_Node.Parent.As_Dotted_Name.F_Suffix = Dotted_Node
@@ -97,9 +104,12 @@ package body LSP.Ada_Completions.Names is
       --  node's parent is a Defining_Name, meaning that we are declaring a
       --  new symbol.
 
-      if Dotted_Node.Is_Null or else
-        (not Dotted_Node.Parent.Is_Null and then Dotted_Node.Parent.Kind in
-           Libadalang.Common.Ada_Defining_Name_Range)
+      if Dotted_Node.Is_Null
+        or else
+          (not Dotted_Node.Parent.Is_Null
+           and then
+             Dotted_Node.Parent.Kind
+             in Libadalang.Common.Ada_Defining_Name_Range)
       then
          return;
       end if;
@@ -109,8 +119,9 @@ package body LSP.Ada_Completions.Names is
 
       --  Return without asking Libadalang for completion results we are
       --  dealing with a syntax error or with a node list.
-      if Dotted_Node.Kind in Libadalang.Common.Ada_Error_Decl_Range
-        | Libadalang.Common.Ada_Ada_Node_List_Range
+      if Dotted_Node.Kind
+         in Libadalang.Common.Ada_Error_Decl_Range
+          | Libadalang.Common.Ada_Ada_Node_List_Range
       then
          return;
       end if;
@@ -127,10 +138,16 @@ package body LSP.Ada_Completions.Names is
          return;
       end if;
 
-      if not Sibling.Is_Null
+      --  An unfinished dotted name can absorb the start of the next statement.
+      --  Ignore its sibling if the dotted name extends past the cursor's line.
+
+      if (not Sibling.Is_Null
+          and then
+            (Parent.Kind /= Ada_Dotted_Name
+             or else Dotted_Node.Sloc_Range.End_Line <= Sloc.Line))
         or else
           (not Parent.Is_Null
-             and then Parent.Kind in Libadalang.Common.Ada_Param_Assoc_Range)
+           and then Parent.Kind in Libadalang.Common.Ada_Param_Assoc_Range)
       then
          --  Snippets should not be used in the following cases:
          --
@@ -162,30 +179,29 @@ package body LSP.Ada_Completions.Names is
          use Libadalang.Analysis;
          use Libadalang.Common;
 
-         Word : constant VSS.Strings.Virtual_String :=
+         Word             : constant VSS.Strings.Virtual_String :=
            VSS.Strings.To_Virtual_String
-             (if
-                Libadalang.Common.Is_Trivia (Token)
+             (if Libadalang.Common.Is_Trivia (Token)
                 or else Token.Data.Kind = Libadalang.Common.Ada_Dot
               then ""
               else Libadalang.Common.Text (Token));
          Canonical_Prefix : constant VSS.Strings.Virtual_String :=
            LSP.Utils.Canonicalize (Word);
-         Pattern : constant LSP.Search.Search_Pattern'Class :=
-            LSP.Search.Build
-               (Pattern        => Canonical_Prefix,
-                Case_Sensitive => False,
-                Whole_Word     => False,
-                Negate         => False,
-                Kind           => LSP.Enumerations.Start_Word_Text);
-         Raw_Completions     : constant Completion_Item_Iterator :=
+         Pattern          : constant LSP.Search.Search_Pattern'Class :=
+           LSP.Search.Build
+             (Pattern        => Canonical_Prefix,
+              Case_Sensitive => False,
+              Whole_Word     => False,
+              Negate         => False,
+              Kind           => LSP.Enumerations.Start_Word_Text);
+         Raw_Completions  : constant Completion_Item_Iterator :=
            Dotted_Node.P_Complete;
 
-         Item                : Completion_Item;
-         BD                  : Basic_Decl;
-         Completion_Count    : Natural := 0;
-         Name                : VSS.Strings.Virtual_String;
-         Underscore          : constant VSS.Strings.Virtual_String := "_";
+         Item             : Completion_Item;
+         BD               : Basic_Decl;
+         Completion_Count : Natural := 0;
+         Name             : VSS.Strings.Virtual_String;
+         Underscore       : constant VSS.Strings.Virtual_String := "_";
       begin
          while Next (Raw_Completions, Item) loop
             BD := Decl (Item).As_Basic_Decl;
@@ -193,16 +209,16 @@ package body LSP.Ada_Completions.Names is
             if not BD.Is_Null then
                for DN of BD.P_Defining_Names loop
 
-                  Name := VSS.Strings.To_Virtual_String
-                    (DN.P_Relative_Name.Text);
+                  Name :=
+                    VSS.Strings.To_Virtual_String (DN.P_Relative_Name.Text);
 
                   if Name.Ends_With (Underscore) then
                      --  Skip `root_types_` until UB30-020 is fixed.
                      null;
 
                   --  Filter the raw completion results by the node's prefix.
-                  elsif Pattern.Match (Name) and then
-                    not Result.Name_Map.Contains (DN.P_Canonical_Part)
+                  elsif Pattern.Match (Name)
+                    and then not Result.Name_Map.Contains (DN.P_Canonical_Part)
                   then
                      Completion_Count := Completion_Count + 1;
 
