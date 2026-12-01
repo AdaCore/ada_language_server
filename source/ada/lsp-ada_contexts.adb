@@ -16,11 +16,11 @@
 ------------------------------------------------------------------------------
 
 with Ada.Characters.Latin_1;
-with Ada.Characters.Handling;     use Ada.Characters.Handling;
+with Ada.Characters.Handling; use Ada.Characters.Handling;
 with Ada.Unchecked_Deallocation;
 
-with GNATCOLL.Traces;             use GNATCOLL.Traces;
-with GNATCOLL.VFS;                use GNATCOLL.VFS;
+with GNATCOLL.Traces; use GNATCOLL.Traces;
+with GNATCOLL.VFS;    use GNATCOLL.VFS;
 
 with GPR2;
 with GPR2.Containers;
@@ -33,7 +33,7 @@ with GPR2.Build.Source.Sets;
 
 with VSS.Strings.Conversions;
 
-with Libadalang.Common;           use Libadalang.Common;
+with Libadalang.Common; use Libadalang.Common;
 with Libadalang.Generic_API.Unparsing;
 with Langkit_Support.Diagnostics;
 with Langkit_Support.Slocs;
@@ -56,8 +56,9 @@ package body LSP.Ada_Contexts is
        (Gnatformat.Configuration.Unparsing_Configuration_Cache_Type,
         Unparsing_Configuration_Cache_Access);
 
-   type LSP_Context_Event_Handler_Type
-   is new Libadalang.Analysis.Event_Handler_Interface with record
+   type LSP_Context_Event_Handler_Type is
+     new Libadalang.Analysis.Event_Handler_Interface
+   with record
       Tracer : LSP.Tracers.Tracer_Access;
    end record;
    --  LAL event handler used to log units that have notbeen found when
@@ -85,13 +86,14 @@ package body LSP.Ada_Contexts is
    --  Return the charset with which the context was initialized
 
    procedure Find_All_References_In_Hierarchy
-     (Self       : Context;
-      Decl       : Libadalang.Analysis.Basic_Decl;
-      Imprecise  : in out Boolean;
-      Callback   : not null access procedure
-        (Name    : Libadalang.Analysis.Name;
-         Kind    : Libadalang.Common.Ref_Result_Kind;
-         Cancel  : in out Boolean));
+     (Self      : Context;
+      Decl      : Libadalang.Analysis.Basic_Decl;
+      Imprecise : in out Boolean;
+      Callback  :
+        not null access procedure
+          (Name   : Libadalang.Analysis.Name;
+           Kind   : Libadalang.Common.Ref_Result_Kind;
+           Cancel : in out Boolean));
    --  When called on a tagged type primitive declaration, iterate over all the
    --  references to the base primitives it inherits and all the references to
    --  the overriding ones.
@@ -102,13 +104,11 @@ package body LSP.Ada_Contexts is
 
    function URI_To_File
      (Self : Context;
-      URI  : LSP.Structures.DocumentUri)
-      return GNATCOLL.VFS.Virtual_File
-   is
-     (GNATCOLL.VFS.Create_From_UTF8
-        (URIs.Conversions.To_File
-             (VSS.Strings.Conversions.To_UTF_8_String (URI),
-              Self.Follow_Symlinks)));
+      URI  : LSP.Structures.DocumentUri) return GNATCOLL.VFS.Virtual_File
+   is (GNATCOLL.VFS.Create_From_UTF8
+         (URIs.Conversions.To_File
+            (VSS.Strings.Conversions.To_UTF_8_String (URI),
+             Self.Follow_Symlinks)));
 
    -----------------------------
    -- Unit_Requested_Callback --
@@ -138,10 +138,11 @@ package body LSP.Ada_Contexts is
       File    : GNATCOLL.VFS.Virtual_File;
       Reparse : Boolean := False) return Libadalang.Analysis.Analysis_Unit is
    begin
-      return Self.LAL_Context.Get_From_File
-        (File.Display_Full_Name,
-         Charset => Self.Get_Charset,
-         Reparse => Reparse);
+      return
+        Self.LAL_Context.Get_From_File
+          (File.Display_Full_Name,
+           Charset => Self.Get_Charset,
+           Reparse => Reparse);
    end Get_AU;
 
    --------------------
@@ -151,13 +152,14 @@ package body LSP.Ada_Contexts is
    function Analysis_Units
      (Self : Context) return Libadalang.Analysis.Analysis_Unit_Array
    is
-      Source_Units : Libadalang.Analysis.Analysis_Unit_Array
-        (1 .. Self.Source_Files.Length);
-      Index : Natural := Source_Units'First;
+      Source_Units :
+        Libadalang.Analysis.Analysis_Unit_Array
+          (1 .. Self.Source_Files.Length);
+      Index        : Natural := Source_Units'First;
    begin
       for File in Self.Source_Files.Iterate loop
-         Source_Units (Index) := Self.Get_AU
-           (LSP.Ada_File_Sets.File_Sets.Element (File));
+         Source_Units (Index) :=
+           Self.Get_AU (LSP.Ada_File_Sets.File_Sets.Element (File));
          Index := Index + 1;
       end loop;
       return Source_Units;
@@ -180,10 +182,11 @@ package body LSP.Ada_Contexts is
    procedure Find_All_References
      (Self       : Context;
       Definition : Libadalang.Analysis.Defining_Name;
-      Callback   : not null access procedure
-        (Name    : Libadalang.Analysis.Name;
-         Kind    : Libadalang.Common.Ref_Result_Kind;
-         Cancel  : in out Boolean))
+      Callback   :
+        not null access procedure
+          (Name   : Libadalang.Analysis.Name;
+           Kind   : Libadalang.Common.Ref_Result_Kind;
+           Cancel : in out Boolean))
    is
       Units : constant Libadalang.Analysis.Analysis_Unit_Array :=
         Self.Analysis_Units;
@@ -205,7 +208,7 @@ package body LSP.Ada_Contexts is
       return Libadalang.Analysis.Basic_Decl_Array
    is
       Units : constant Libadalang.Analysis.Analysis_Unit_Array :=
-                Self.Analysis_Units;
+        Self.Analysis_Units;
    begin
       Imprecise_Results := False;
 
@@ -221,8 +224,10 @@ package body LSP.Ada_Contexts is
          when E : Libadalang.Common.Property_Error =>
             Imprecise_Results := True;
             Self.Tracer.Trace_Exception (E, "in Find_All_Overrides (precise)");
-            return Decl.P_Find_All_Overrides
-              (Units, Imprecise_Fallback => True);
+            return
+              Decl.P_Find_All_Overrides
+                (Units,
+                 Imprecise_Fallback => True);
       end;
    exception
       when E : Libadalang.Common.Property_Error =>
@@ -243,12 +248,12 @@ package body LSP.Ada_Contexts is
       use Libadalang.Analysis;
       use type Langkit_Support.Slocs.Source_Location;
 
-      function Equal (Left, Right : Libadalang.Analysis.Ada_Node'Class)
-                      return Boolean is
-        (Left.Unit.Get_Filename =
-           Right.Unit.Get_Filename and then
-         Langkit_Support.Slocs.Start_Sloc (Left.Sloc_Range) =
-             Langkit_Support.Slocs.Start_Sloc (Right.Sloc_Range));
+      function Equal
+        (Left, Right : Libadalang.Analysis.Ada_Node'Class) return Boolean
+      is (Left.Unit.Get_Filename = Right.Unit.Get_Filename
+          and then
+            Langkit_Support.Slocs.Start_Sloc (Left.Sloc_Range)
+            = Langkit_Support.Slocs.Start_Sloc (Right.Sloc_Range));
    begin
       Imprecise_Results := False;
 
@@ -258,9 +263,9 @@ package body LSP.Ada_Contexts is
 
       declare
          Lal_Result : constant Basic_Decl_Array :=
-                        Decl.P_Base_Subp_Declarations;
-         Our_Result : Basic_Decl_Array
-           (Lal_Result'First .. Lal_Result'Last - 1);
+           Decl.P_Base_Subp_Declarations;
+         Our_Result :
+           Basic_Decl_Array (Lal_Result'First .. Lal_Result'Last - 1);
          Index      : Positive := 1;
       begin
          --  Libadalang returns an empty array if this is not a subprogram
@@ -293,38 +298,36 @@ package body LSP.Ada_Contexts is
    --------------------------------------
 
    procedure Find_All_References_In_Hierarchy
-     (Self       : Context;
-      Decl       : Libadalang.Analysis.Basic_Decl;
-      Imprecise  : in out Boolean;
-      Callback   : not null access procedure
-        (Name : Libadalang.Analysis.Name;
-         Kind    : Libadalang.Common.Ref_Result_Kind;
-         Cancel  : in out Boolean))
+     (Self      : Context;
+      Decl      : Libadalang.Analysis.Basic_Decl;
+      Imprecise : in out Boolean;
+      Callback  :
+        not null access procedure
+          (Name   : Libadalang.Analysis.Name;
+           Kind   : Libadalang.Common.Ref_Result_Kind;
+           Cancel : in out Boolean))
    is
       use type Libadalang.Analysis.Basic_Decl_Array;
 
       Is_Param : constant Boolean :=
         Decl.Kind in Libadalang.Common.Ada_Param_Spec_Range;
 
-      Parents   : constant Libadalang.Analysis.Ada_Node_Array := Decl.Parents;
+      Parents : constant Libadalang.Analysis.Ada_Node_Array := Decl.Parents;
 
       Subp_Decl : constant Libadalang.Analysis.Basic_Decl :=
-        (if Is_Param then
-            Parents (Parents'First + 4).As_Basic_Decl
-         else
-            Decl);
+        (if Is_Param then Parents (Parents'First + 4).As_Basic_Decl else Decl);
 
       Overriding_Decls : constant Libadalang.Analysis.Basic_Decl_Array :=
         Self.Find_All_Overrides
           (Subp_Decl,
            Imprecise_Results => Imprecise);
 
-      Base_Decls       : constant Libadalang.Analysis.Basic_Decl_Array :=
+      Base_Decls : constant Libadalang.Analysis.Basic_Decl_Array :=
         Self.Find_All_Base_Declarations
           (Subp_Decl,
            Imprecise_Results => Imprecise);
 
-      Hierarchy        : constant Libadalang.Analysis.Basic_Decl_Array :=
+      Hierarchy : constant Libadalang.Analysis.Basic_Decl_Array :=
         Overriding_Decls & Base_Decls;
    begin
       if Is_Param then
@@ -350,7 +353,9 @@ package body LSP.Ada_Contexts is
       File : GNATCOLL.VFS.Virtual_File) is
    begin
       --  Make LAL reload file from disk and then update index
-      Self.Index_File (File, Reparse => True);
+      Self.Index_File
+        (File,
+         Reparse => True);
    end Flush_Document;
 
    ---------------------------------
@@ -361,14 +366,15 @@ package body LSP.Ada_Contexts is
      (Self              : Context;
       Definition        : Libadalang.Analysis.Defining_Name;
       Imprecise_Results : out Boolean;
-      Callback          : not null access procedure
-        (Name    : Libadalang.Analysis.Name;
-         Kind    : Libadalang.Common.Ref_Result_Kind;
-         Cancel  : in out Boolean))
+      Callback          :
+        not null access procedure
+          (Name   : Libadalang.Analysis.Name;
+           Kind   : Libadalang.Common.Ref_Result_Kind;
+           Cancel : in out Boolean))
    is
       Cancel : Boolean := False;
       Decl   : constant Libadalang.Analysis.Basic_Decl :=
-         Definition.P_Basic_Decl;
+        Definition.P_Basic_Decl;
 
    begin
       --  Make sure to initialize the "out" variable Imprecise_Results
@@ -382,9 +388,9 @@ package body LSP.Ada_Contexts is
 
       --  Append Definition itself so that it is also renamed
       Callback
-        (Name    => Definition.P_Relative_Name.As_Name,
-         Kind    => Libadalang.Common.Precise,
-         Cancel  => Cancel);
+        (Name   => Definition.P_Relative_Name.As_Name,
+         Kind   => Libadalang.Common.Precise,
+         Cancel => Cancel);
 
       if Cancel then
          return;
@@ -404,22 +410,26 @@ package body LSP.Ada_Contexts is
    procedure Find_All_Calls
      (Self       : Context;
       Definition : Libadalang.Analysis.Defining_Name;
-      Callback   : not null access procedure
-        (Name    : Libadalang.Analysis.Name;
-         Kind    : Libadalang.Common.Ref_Result_Kind;
-         Cancel  : in out Boolean))
+      Callback   :
+        not null access procedure
+          (Name   : Libadalang.Analysis.Name;
+           Kind   : Libadalang.Common.Ref_Result_Kind;
+           Cancel : in out Boolean))
    is
       Cancel : Boolean := False;
 
       Units : constant Libadalang.Analysis.Analysis_Unit_Array :=
         Self.Analysis_Units;
    begin
-      for Item of Definition.P_Find_All_Calls (Units, Follow_Renamings => True)
+      for Item of
+        Definition.P_Find_All_Calls
+          (Units,
+           Follow_Renamings => True)
       loop
          Callback
-           (Name    => Libadalang.Analysis.Ref (Item).As_Name,
-            Kind    => Libadalang.Analysis.Kind (Item),
-            Cancel  => Cancel);
+           (Name   => Libadalang.Analysis.Ref (Item).As_Name,
+            Kind   => Libadalang.Analysis.Kind (Item),
+            Cancel => Cancel);
 
          exit when Cancel;
       end loop;
@@ -470,10 +480,11 @@ package body LSP.Ada_Contexts is
      (Self        : Context;
       Pattern     : LSP.Search.Search_Pattern'Class;
       Only_Public : Boolean;
-      Callback : not null access procedure
-        (File : GNATCOLL.VFS.Virtual_File;
-         Name : Libadalang.Analysis.Defining_Name;
-         Stop : in out Boolean);
+      Callback    :
+        not null access procedure
+          (File : GNATCOLL.VFS.Virtual_File;
+           Name : Libadalang.Analysis.Defining_Name;
+           Stop : in out Boolean);
       Unit_Prefix : VSS.Strings.Virtual_String :=
         VSS.Strings.Empty_Virtual_String)
    is
@@ -493,7 +504,7 @@ package body LSP.Ada_Contexts is
          return Libadalang.Analysis.Defining_Name
       is
          Unit : constant Libadalang.Analysis.Analysis_Unit :=
-                  Self.Get_AU (File);
+           Self.Get_AU (File);
          Name : constant Libadalang.Analysis.Name :=
            Laltools.Common.Get_Node_As_Name (Unit.Root.Lookup (Loc));
       begin
@@ -530,20 +541,10 @@ package body LSP.Ada_Contexts is
       As_Fallback_Context : Boolean := False) is
    begin
       Self.Follow_Symlinks := Follow_Symlinks;
-      Self.Charset := Ada.Strings.Unbounded.To_Unbounded_String
-        ("iso-8859-1");
+      Self.Charset := Ada.Strings.Unbounded.To_Unbounded_String ("iso-8859-1");
       Self.Reader_Reference := Create_File_Reader_Reference (File_Reader);
 
-      --  By enforcing the size of a tab character is 1 in LAL
-      --  we are getting the number of character and not the column
-      --  when calling Source_Location.Column.
-      --  This workaround is fine for now because LSP is only supporting UTF8
-      Self.LAL_Context := Libadalang.Analysis.Create_Context
-        (Unit_Provider => Self.Unit_Provider,
-         File_Reader   => Self.Reader_Reference,
-         With_Trivia   => True,
-         Charset       => Self.Get_Charset,
-         Tab_Stop      => 1);
+      Self.Reload;
       Self.Style := Style;
       Self.Is_Fallback_Context := As_Fallback_Context;
 
@@ -561,7 +562,9 @@ package body LSP.Ada_Contexts is
         new Gnatformat.Configuration.Unparsing_Configuration_Cache_Type'
           (Gnatformat.Configuration.Create_Unparsing_Configuration_Cache
              (GNATCOLL.VFS.Create_From_UTF8
-                (Libadalang.Generic_API.Unparsing
+                (Libadalang
+                   .Generic_API
+                   .Unparsing
                    .Default_Configuration_Filename)));
    end Initialize;
 
@@ -578,7 +581,7 @@ package body LSP.Ada_Contexts is
 
    function Is_Part_Of_Project
      (Self : Context;
-      URI : LSP.Structures.DocumentUri) return Boolean is
+      URI  : LSP.Structures.DocumentUri) return Boolean is
    begin
       return Self.Is_Part_Of_Project (Self.URI_To_File (URI));
    end Is_Part_Of_Project;
@@ -615,8 +618,8 @@ package body LSP.Ada_Contexts is
 
          procedure Process_Closure
            (Root     : GPR2.Project.View.Object;
-            Callback : not null access procedure
-              (View : GPR2.Project.View.Object));
+            Callback :
+              not null access procedure (View : GPR2.Project.View.Object));
          --  Process the closure of Root with the given callback.
          --  Similar to GPR2.Project.View.Closure, but, in addition,
          --  when encountering an extending project, consider the
@@ -635,10 +638,8 @@ package body LSP.Ada_Contexts is
          -- Insert_Source --
          -------------------
 
-         procedure Insert_Source (Source : GPR2.Build.Source.Object)
-         is
-            Path : constant Virtual_File :=
-              Source.Path_Name.Virtual_File;
+         procedure Insert_Source (Source : GPR2.Build.Source.Object) is
+            Path : constant Virtual_File := Source.Path_Name.Virtual_File;
          begin
             if not Self.Source_Files.Contains (Path) then
                Self.Source_Files.Include (Path);
@@ -656,11 +657,11 @@ package body LSP.Ada_Contexts is
          begin
             --  Process the closure of the root project, including any
             --  aggregated library and the projects that it might extend.
-            for View
-              of Root.Closure
-                   (Include_Self       => True,
-                    Include_Extended   => True,
-                    Include_Aggregated => True)
+            for View of
+              Root.Closure
+                (Include_Self       => True,
+                 Include_Extended   => True,
+                 Include_Aggregated => True)
               when not View.Is_Runtime
             loop
                Callback (View);
@@ -706,19 +707,21 @@ package body LSP.Ada_Contexts is
 
          Self.Extension_Set.Clear;
 
-         for C in Tree.Iterate
-           (Kind => (GPR2.Project.I_Runtime       => True,
-                     GPR2.Project.I_Configuration => False,
-                     others                       => True))
+         for C in
+           Tree.Iterate
+             (Kind =>
+                (GPR2.Project.I_Runtime       => True,
+                 GPR2.Project.I_Configuration => False,
+                 others                       => True))
          loop
             declare
-               View                : constant GPR2.Project.View.Object :=
+               View            : constant GPR2.Project.View.Object :=
                  GPR2.Project.Tree.Element (C);
-               Spec_Suffix         : constant String :=
+               Spec_Suffix     : constant String :=
                  View.Spec_Suffix (GPR2.Ada_Language).Value.Text;
-               Body_Suffix         : constant String :=
+               Body_Suffix     : constant String :=
                  View.Body_Suffix (GPR2.Ada_Language).Value.Text;
-               Separate_Suffix     : constant String :=
+               Separate_Suffix : constant String :=
                  View.Separate_Suffix.Value.Text;
             begin
                Self.Extension_Set.Include
@@ -734,16 +737,18 @@ package body LSP.Ada_Contexts is
    begin
       --  Use the full path for the ID to avoid conflict when project are
       --  sharing the same name. For example for GNATTest stubs.
-      Self.Id := VSS.Strings.Conversions.To_Virtual_String
-        (URIs.Conversions.From_File
-           (String (Provider.Projects.First_Element.Path_Name.Value)));
+      Self.Id :=
+        VSS.Strings.Conversions.To_Virtual_String
+          (URIs.Conversions.From_File
+             (String (Provider.Projects.First_Element.Path_Name.Value)));
       Self.Tree := Tree;
       Self.Charset := Ada.Strings.Unbounded.To_Unbounded_String (Charset);
 
       Self.Unit_Provider := Provider.Provider;
 
-      Self.Event_Handler := Libadalang.Analysis.Create_Event_Handler_Reference
-        (LSP_Context_Event_Handler_Type'(Tracer => Self.Tracer));
+      Self.Event_Handler :=
+        Libadalang.Analysis.Create_Event_Handler_Reference
+          (LSP_Context_Event_Handler_Type'(Tracer => Self.Tracer));
 
       Self.Reload;
       Update_Source_Files;
@@ -761,13 +766,20 @@ package body LSP.Ada_Contexts is
 
    procedure Reload (Self : in out Context) is
    begin
-      Self.LAL_Context := Libadalang.Analysis.Create_Context
-        (Unit_Provider => Self.Unit_Provider,
-         File_Reader   => Self.Reader_Reference,
-         With_Trivia   => True,
-         Charset       => Self.Get_Charset,
-         Tab_Stop      => 1);
+      Self.LAL_Context :=
+        Libadalang.Analysis.Create_Context
+          (Unit_Provider => Self.Unit_Provider,
+           File_Reader   => Self.Reader_Reference,
+           With_Trivia   => True,
+           Charset       => Self.Get_Charset,
+           Tab_Stop      => 1);
       --  Tab stop is set 1 to disable "visible character guessing" by LAL.
+
+      Self.Snippet_Context :=
+        Libadalang.Analysis.Create_Context
+          (Unit_Provider =>
+             Libadalang.Analysis.Unit_Provider (Self.LAL_Context),
+           Tab_Stop      => 1);
    end Reload;
 
    ----------
@@ -874,20 +886,23 @@ package body LSP.Ada_Contexts is
      (Self    : in out Context;
       File    : GNATCOLL.VFS.Virtual_File;
       Reparse : Boolean := True;
-      PLE     : Boolean := True)
-   is
+      PLE     : Boolean := True) is
    begin
       --  Add a trace before the call to Get_AU, so we can see in the traces
       --  the memory being consumed by Get_AU + Indexing for this file.
       Trace
         (Indexing_Debug_Trace,
-         "Indexing " & (if PLE then "(PLE) " else "") &
-           File.Display_Full_Name);
+         "Indexing "
+         & (if PLE then "(PLE) " else "")
+         & File.Display_Full_Name);
 
       declare
          Unit : Libadalang.Analysis.Analysis_Unit;
       begin
-         Unit := Self.Get_AU (File, Reparse => Reparse);
+         Unit :=
+           Self.Get_AU
+             (File,
+              Reparse => Reparse);
 
          if Unit = Libadalang.Analysis.No_Analysis_Unit then
             Trace (Indexing_Debug_Trace, "No AU found: not indexing");
@@ -902,8 +917,9 @@ package body LSP.Ada_Contexts is
 
          Trace
            (Indexing_Debug_Trace,
-            "Done indexing." & Integer'Image (Unit.Diagnostics'Length) &
-              " diagnostic(s) found.");
+            "Done indexing."
+            & Integer'Image (Unit.Diagnostics'Length)
+            & " diagnostic(s) found.");
       end;
    end Index_File;
 
@@ -924,8 +940,8 @@ package body LSP.Ada_Contexts is
    ------------------
 
    procedure Include_File
-     (Self    : in out Context;
-      File    : GNATCOLL.VFS.Virtual_File) is
+     (Self : in out Context;
+      File : GNATCOLL.VFS.Virtual_File) is
    begin
       Self.Source_Files.Include (File);
    end Include_File;
@@ -935,8 +951,8 @@ package body LSP.Ada_Contexts is
    ------------------
 
    procedure Exclude_File
-     (Self    : in out Context;
-      File    : GNATCOLL.VFS.Virtual_File) is
+     (Self : in out Context;
+      File : GNATCOLL.VFS.Virtual_File) is
    begin
       Self.Source_Files.Exclude (File);
    end Exclude_File;
@@ -987,7 +1003,8 @@ package body LSP.Ada_Contexts is
       use GPR2.Project.Registry.Attribute;
 
       Attribute_Index : constant GPR2.Project.Attribute_Index.Object :=
-        (if Index = "" then GPR2.Project.Attribute_Index.Undefined
+        (if Index = ""
+         then GPR2.Project.Attribute_Index.Undefined
          else GPR2.Project.Attribute_Index.Create (Index));
 
       Attribute_Value : GPR2.Project.Attribute.Object;
@@ -1007,7 +1024,8 @@ package body LSP.Ada_Contexts is
          Result : VSS.String_Vectors.Virtual_String_Vector;
       begin
          for Value of Values loop
-            Result.Append (VSS.Strings.Conversions.To_Virtual_String (Value.Text));
+            Result.Append
+              (VSS.Strings.Conversions.To_Virtual_String (Value.Text));
          end loop;
 
          return Result;
@@ -1019,9 +1037,9 @@ package body LSP.Ada_Contexts is
       if View.Is_Defined then
 
          if View.Check_Attribute
-           (Name   => Attribute,
-            Index  => Attribute_Index,
-            Result => Attribute_Value)
+              (Name   => Attribute,
+               Index  => Attribute_Index,
+               Result => Attribute_Value)
          then
             Is_List_Attribute := (Attribute_Value.Kind = List);
             Is_Known := True;
@@ -1037,14 +1055,14 @@ package body LSP.Ada_Contexts is
    -----------------------------
 
    function Project_Attribute_Value
-     (View         : GPR2.Project.View.Object;
-      Attribute    : GPR2.Q_Attribute_Id;
-      Index        : String := "";
-      Default      : String := "") return String
+     (View      : GPR2.Project.View.Object;
+      Attribute : GPR2.Q_Attribute_Id;
+      Index     : String := "";
+      Default   : String := "") return String
    is
-      Dummy      : Boolean;
-      Is_Known   : Boolean;
-      Values : constant VSS.String_Vectors.Virtual_String_Vector :=
+      Dummy    : Boolean;
+      Is_Known : Boolean;
+      Values   : constant VSS.String_Vectors.Virtual_String_Vector :=
         Project_Attribute_Values
           (View              => View,
            Attribute         => Attribute,
@@ -1080,8 +1098,7 @@ package body LSP.Ada_Contexts is
    function Is_From_Extended_Project
      (Self : in out LSP.Ada_Contexts.Context'Class;
       Tree : GPR2.Project.Tree.Object;
-      File : String)
-      return Boolean;
+      File : String) return Boolean;
 
    function To_LSP_Location
      (Self  : in out LSP.Ada_Contexts.Context;
@@ -1095,7 +1112,8 @@ package body LSP.Ada_Contexts is
          a_range => Span,
          alsKind => Kinds,
          hidden  =>
-           (if Self.Is_From_Extended_Project (Self.Tree, File) then (True, True)
+           (if Self.Is_From_Extended_Project (Self.Tree, File)
+            then (True, True)
             else (Is_Set => False)));
    end To_LSP_Location;
 
@@ -1106,14 +1124,15 @@ package body LSP.Ada_Contexts is
    function Is_From_Extended_Project
      (Self : in out LSP.Ada_Contexts.Context'Class;
       Tree : GPR2.Project.Tree.Object;
-      File : String)
-      return Boolean
+      File : String) return Boolean
    is
       Result : Boolean;
       Found  : Boolean;
    begin
       Self.Source_Files.Is_From_Extended_Project
-        (File, Found, Result => Result);
+        (File,
+         Found,
+         Result => Result);
 
       if Found then
          return Result;

@@ -18,7 +18,7 @@
 with Ada.Containers.Indefinite_Hashed_Maps;
 with Ada.Containers.Hashed_Sets;
 with Ada.Strings.Fixed;
-with Ada.Strings.Unbounded;   use Ada.Strings.Unbounded;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 
 with GNATCOLL.VFS;
 
@@ -38,7 +38,7 @@ with VSS.Strings.Formatters.Integers;
 with VSS.Strings.Formatters.Strings;
 with VSS.Strings.Hash;
 with VSS.Strings.Templates;
-with VSS.Strings;              use VSS.Strings;
+with VSS.Strings; use VSS.Strings;
 with VSS.Transformers.Casing;
 
 with LSP.Ada_Configurations;
@@ -59,22 +59,22 @@ package body LSP.Ada_Completions is
       Hash            => VSS.Strings.Hash,
       Equivalent_Keys => VSS.Strings."=");
 
-   function To_Completion_Kind (K : LSP.Enumerations.SymbolKind)
-     return LSP.Enumerations.CompletionItemKind
-   is
-     (case K is
-        when LSP.Enumerations.A_Function => LSP.Enumerations.A_Function,
-        when LSP.Enumerations.Field      => LSP.Enumerations.Field,
-        when LSP.Enumerations.Variable   => LSP.Enumerations.Variable,
-        when LSP.Enumerations.A_Package  => LSP.Enumerations.Module,
-        when LSP.Enumerations.Module     => LSP.Enumerations.Module,
-        when LSP.Enumerations.Class      => LSP.Enumerations.Class,
-        when LSP.Enumerations.Struct     => LSP.Enumerations.Class,
-        when LSP.Enumerations.Number     => LSP.Enumerations.Value,
-        when LSP.Enumerations.Enum       => LSP.Enumerations.Enum,
-        when LSP.Enumerations.String     => LSP.Enumerations.Value,
-        when LSP.Enumerations.A_Constant => LSP.Enumerations.Value,
-        when others                      => LSP.Enumerations.Reference);
+   function To_Completion_Kind
+     (K : LSP.Enumerations.SymbolKind)
+      return LSP.Enumerations.CompletionItemKind
+   is (case K is
+         when LSP.Enumerations.A_Function => LSP.Enumerations.A_Function,
+         when LSP.Enumerations.Field      => LSP.Enumerations.Field,
+         when LSP.Enumerations.Variable   => LSP.Enumerations.Variable,
+         when LSP.Enumerations.A_Package  => LSP.Enumerations.Module,
+         when LSP.Enumerations.Module     => LSP.Enumerations.Module,
+         when LSP.Enumerations.Class      => LSP.Enumerations.Class,
+         when LSP.Enumerations.Struct     => LSP.Enumerations.Class,
+         when LSP.Enumerations.Number     => LSP.Enumerations.Value,
+         when LSP.Enumerations.Enum       => LSP.Enumerations.Enum,
+         when LSP.Enumerations.String     => LSP.Enumerations.Value,
+         when LSP.Enumerations.A_Constant => LSP.Enumerations.Value,
+         when others                      => LSP.Enumerations.Reference);
    --  Convert a SymbolKind to a CompletionItemKind.
    --  TODO: It might be better to have a unified kind, and then convert to
    --  specific kind types, but for the moment this is good enough.
@@ -102,7 +102,7 @@ package body LSP.Ada_Completions is
       Is_Visible                : Boolean;
       Pos                       : Integer;
       Weight                    : Ada_Completions.Completion_Item_Weight_Type)
-       return LSP.Structures.CompletionItem;
+      return LSP.Structures.CompletionItem;
    --  Compute a completion item.
    --  Node is the node from which the completion starts (e.g: 'A' in 'A.').
    --  BD is the basic declaration and Label is the defining name text
@@ -134,7 +134,7 @@ package body LSP.Ada_Completions is
       Is_Visible                : Boolean;
       Pos                       : Integer;
       Weight                    : Ada_Completions.Completion_Item_Weight_Type)
-        return LSP.Structures.CompletionItem
+      return LSP.Structures.CompletionItem
    is
       package Weight_Formatters renames VSS.Strings.Formatters.Integers;
 
@@ -191,7 +191,9 @@ package body LSP.Ada_Completions is
       if Has_Label_Details_Support then
          Item.labelDetails :=
            (Is_Set => True,
-            Value  => (description => Unit_Full_Qual_Name, others => <>));
+            Value  =>
+              (description => Unit_Full_Qual_Name,
+               others      => <>));
       end if;
 
       if not Is_Visible then
@@ -246,7 +248,8 @@ package body LSP.Ada_Completions is
 
          if Params'Length /= 0 then
             Item.insertTextFormat :=
-              (Is_Set => True, Value => LSP.Enumerations.Snippet);
+              (Is_Set => True,
+               Value  => LSP.Enumerations.Snippet);
 
             Insert_Text.Append (" (");
 
@@ -366,10 +369,7 @@ package body LSP.Ada_Completions is
 
          Unit_Full_Qual_Name : constant VSS.Strings.Virtual_String :=
            VSS.Strings.To_Virtual_String
-             (Name
-                .P_Enclosing_Compilation_Unit
-                .P_Decl
-                .P_Fully_Qualified_Name);
+             (Name.P_Enclosing_Compilation_Unit.P_Decl.P_Fully_Qualified_Name);
          --  The fully qualified name of the completion item symbol's unit.
 
          Dotted_Node : constant Ada_Node :=
@@ -418,7 +418,8 @@ package body LSP.Ada_Completions is
            and then
              not Get_From_Provider
                    (Context => Context.LAL_Context,
-                    Name    => VSS.Strings.Conversions.To_Wide_Wide_String
+                    Name    =>
+                      VSS.Strings.Conversions.To_Wide_Wide_String
                         (Dotted_Node_Prefix),
                     Kind    => Libadalang.Common.Unit_Specification)
                    .Root
@@ -441,7 +442,7 @@ package body LSP.Ada_Completions is
       use LSP.Ada_Handlers.Refactor;
 
       Auto_Import_Command : Auto_Import.Command;
-         --  The auto-import command.
+      --  The auto-import command.
 
       Missing_Unit_Name : VSS.Strings.Virtual_String;
       Missing_Qualifier : VSS.Strings.Virtual_String;
@@ -456,12 +457,12 @@ package body LSP.Ada_Completions is
 
       return
         (Is_Set => True,
-            Value  =>
-              (title     => <>,
-               command   =>
-                 VSS.Strings.Conversions.To_Virtual_String
-                   (Auto_Import.Command'External_Tag),
-               arguments => Auto_Import_Command.Write_Command_Args));
+         Value  =>
+           (title     => <>,
+            command   =>
+              VSS.Strings.Conversions.To_Virtual_String
+                (Auto_Import.Command'External_Tag),
+            arguments => Auto_Import_Command.Write_Command_Args));
    end Create_Auto_Import_Command;
 
    ------------------
@@ -498,8 +499,8 @@ package body LSP.Ada_Completions is
       use type Libadalang.Analysis.Analysis_Unit;
       use type Langkit_Support.Slocs.Source_Location_Range;
    begin
-      return Left.Sloc_Range = Right.Sloc_Range
-        and then Left.Unit = Right.Unit;
+      return
+        Left.Sloc_Range = Right.Sloc_Range and then Left.Unit = Right.Unit;
    end Is_Full_Sloc_Equal;
 
    ---------------------------------------
@@ -524,8 +525,7 @@ package body LSP.Ada_Completions is
             Doc_Text             : VSS.Strings.Virtual_String;
             Aspects_Text         : VSS.Strings.Virtual_String;
             Fully_Qualified_Name : constant VSS.Strings.Virtual_String :=
-              VSS.Strings.To_Virtual_String
-                (Name.P_Fully_Qualified_Name);
+              VSS.Strings.To_Virtual_String (Name.P_Fully_Qualified_Name);
          begin
             LSP.Ada_Documentation.Get_Tooltip_Text
               (Name               => Name,
@@ -552,8 +552,7 @@ package body LSP.Ada_Completions is
               (Is_Set => True,
                Value  =>
                  LSP.Utils.To_Documentation
-                   (Loc_Text,
-                    Handler.Client.Completion_Doc_Kind));
+                   (Loc_Text, Handler.Client.Completion_Doc_Kind));
          end;
 
       else
@@ -571,8 +570,7 @@ package body LSP.Ada_Completions is
    -----------------------
 
    function Skip_Dotted_Names
-     (Node : Libadalang.Analysis.Ada_Node)
-      return Libadalang.Analysis.Ada_Node
+     (Node : Libadalang.Analysis.Ada_Node) return Libadalang.Analysis.Ada_Node
    is
       use Libadalang.Common;
       Parent : Libadalang.Analysis.Ada_Node := Node;
@@ -622,8 +620,8 @@ package body LSP.Ada_Completions is
             (Libadalang.Common.Sloc_Range (Libadalang.Common.Data (Token))));
 
       function Auto_Import_Command
-        (Name : Libadalang.Analysis.Defining_Name; Visible : Boolean)
-         return LSP.Structures.Command_Optional
+        (Name    : Libadalang.Analysis.Defining_Name;
+         Visible : Boolean) return LSP.Structures.Command_Optional
       is (if Visible or not Use_Auto_Import_Command
           then (Is_Set => False)
           else
@@ -636,12 +634,11 @@ package body LSP.Ada_Completions is
       --  within a with-clause, create a command to insert the missing
       --  with-clause/qualifier.
 
-      package String_Sets is new
-        Ada.Containers.Hashed_Sets
-          (VSS.Strings.Virtual_String,
-           VSS.Strings.Hash,
-           VSS.Strings."=",
-           VSS.Strings."=");
+      package String_Sets is new Ada.Containers.Hashed_Sets
+        (VSS.Strings.Virtual_String,
+         VSS.Strings.Hash,
+         VSS.Strings."=",
+         VSS.Strings."=");
 
       Seen : String_Sets.Set;
       --  Set of found visible names in canonical form
@@ -686,9 +683,11 @@ package body LSP.Ada_Completions is
                           Command                   =>
                             Auto_Import_Command (Name, Info.Is_Visible),
                           Use_Snippets              => Info.Use_Snippets,
-                          Has_Label_Details_Support => Has_Label_Details_Support,
+                          Has_Label_Details_Support =>
+                            Has_Label_Details_Support,
                           Compute_Doc_And_Details   => Compute_Doc_And_Details,
-                          Named_Notation_Threshold  => Named_Notation_Threshold,
+                          Named_Notation_Threshold  =>
+                            Named_Notation_Threshold,
                           Is_Dot_Call               => Info.Is_Dot_Call,
                           Is_Visible                => Info.Is_Visible,
                           Pos                       => Info.Pos,
@@ -703,21 +702,27 @@ package body LSP.Ada_Completions is
                      Span : constant LSP.Structures.A_Range :=
                        (if Token /= Libadalang.Common.No_Token
                           and then not Libadalang.Common.Is_Trivia (Token)
-                          and then Libadalang.Common.Kind
-                            (Libadalang.Common.Data (Token))
-                              /= Libadalang.Common.Ada_Dot
-                        then Document.To_A_Range
-                          (Libadalang.Common.Sloc_Range
-                             (Libadalang.Common.Data (Token)))
-                        else (start => Position, an_end => Position));
+                          and then
+                            Libadalang.Common.Kind
+                              (Libadalang.Common.Data (Token))
+                            /= Libadalang.Common.Ada_Dot
+                        then
+                          Document.To_A_Range
+                            (Libadalang.Common.Sloc_Range
+                               (Libadalang.Common.Data (Token)))
+                        else
+                          (start  => Position,
+                           an_end => Position));
                   begin
                      --  Pretty print the snippet to be inserted in the document
                      Pretty_Print_Snippet
                        (Context  => Context,
                         Document => Document,
                         Prefix   => "",  --  The snippet includes the callee.
-                        Offset   => Natural
-                          (Document.To_Source_Location (Span.start).Column) - 1,
+                        Offset   =>
+                          Natural
+                            (Document.To_Source_Location (Span.start).Column)
+                          - 1,
                         Span     => Span,
                         Rule     => Libadalang.Common.Param_Assoc_Rule,
                         Result   => Item);
@@ -765,8 +770,8 @@ package body LSP.Ada_Completions is
 
       function Find_Next_Placeholder
         (S     : Virtual_String;
-         Start : VSS.Strings.Cursors.Iterators.Characters.
-           Character_Iterator'Class)
+         Start :
+           VSS.Strings.Cursors.Iterators.Characters.Character_Iterator'Class)
          return VSS.Regular_Expressions.Regular_Expression_Match;
       --  Find the next placeholder starting from Start in S
 
@@ -778,8 +783,7 @@ package body LSP.Ada_Completions is
       -- Encode_String --
       -------------------
 
-      function Encode_String (S : Virtual_String) return Virtual_String
-      is
+      function Encode_String (S : Virtual_String) return Virtual_String is
          Res           : Virtual_String;
          Start_Encoded : VSS.Strings.Cursors.Markers.Character_Marker;
          Search_Index  : Boolean := False;
@@ -808,8 +812,8 @@ package body LSP.Ada_Completions is
             end if;
          end Add_Placeholder;
 
-         I     : VSS.Strings.Cursors.Iterators.Characters.
-           Character_Iterator := S.At_First_Character;
+         I     : VSS.Strings.Cursors.Iterators.Characters.Character_Iterator :=
+           S.At_First_Character;
          Dummy : Boolean;
       begin
          while I.Has_Element loop
@@ -818,18 +822,22 @@ package body LSP.Ada_Completions is
                   Search_Index := True;
                   Start_Encoded := I.Marker;
                   Encoded_Index.Clear;
+
                when '{' =>
                   In_Snippet := True;
+
                when '}' =>
                   Add_Placeholder (I);
                   In_Snippet := False;
                   Search_Index := False;
+
                when '0' .. '9' =>
                   if Search_Index then
                      Append (Encoded_Index, I.Element);
                   elsif not In_Snippet then
                      Append (Res, I.Element);
                   end if;
+
                when others =>
                   Search_Index := False;
                   if not In_Snippet then
@@ -849,8 +857,7 @@ package body LSP.Ada_Completions is
       -- Decode_String --
       -------------------
 
-      function Decode_String (S : Virtual_String) return Virtual_String
-      is
+      function Decode_String (S : Virtual_String) return Virtual_String is
          use type VSS.Characters.Virtual_Character;
 
          Res   : Virtual_String;
@@ -863,20 +870,28 @@ package body LSP.Ada_Completions is
          end loop;
 
          declare
-            Iterator : VSS.Strings.Cursors.Iterators.Characters.
-              Character_Iterator := U.At_First_Character;
+            Iterator :
+              VSS.Strings.Cursors.Iterators.Characters.Character_Iterator :=
+                U.At_First_Character;
          begin
             loop
                declare
-                  Match : constant VSS.Regular_Expressions.
-                    Regular_Expression_Match :=
+                  Match :
+                    constant VSS
+                               .Regular_Expressions
+                               .Regular_Expression_Match :=
                       Find_Next_Placeholder (U, Iterator);
                begin
                   exit when not Match.Has_Match;
                   declare
-                     Pos : VSS.Strings.Cursors.Iterators.Characters.
-                       Character_Iterator := U.At_Character
-                         (Match.First_Marker);
+                     Pos :
+                       VSS
+                         .Strings
+                         .Cursors
+                         .Iterators
+                         .Characters
+                         .Character_Iterator :=
+                         U.At_Character (Match.First_Marker);
                   begin
                      Dummy := Pos.Backward;
                      Append (Res, U.Slice (Iterator, Pos));
@@ -885,7 +900,7 @@ package body LSP.Ada_Completions is
                     (Res,
                      Encoding
                        (VSS.Transformers.Casing.To_Lowercase.Transform
-                            (Match.Captured)));
+                          (Match.Captured)));
                   Iterator.Set_At (Match.Last_Marker);
                   Dummy := Iterator.Forward;
                end;
@@ -903,15 +918,17 @@ package body LSP.Ada_Completions is
 
       function Find_Next_Placeholder
         (S     : Virtual_String;
-         Start : VSS.Strings.Cursors.Iterators.Characters.
-           Character_Iterator'Class)
+         Start :
+           VSS.Strings.Cursors.Iterators.Characters.Character_Iterator'Class)
          return VSS.Regular_Expressions.Regular_Expression_Match
       is
-         Placeholder_Regexp : constant VSS.Regular_Expressions.
-           Regular_Expression := VSS.Regular_Expressions.To_Regular_Expression
-             ("FooBar_[0-9]+",
-              Options => [VSS.Regular_Expressions.Case_Insensitive => True,
-                          others => False]);
+         Placeholder_Regexp :
+           constant VSS.Regular_Expressions.Regular_Expression :=
+             VSS.Regular_Expressions.To_Regular_Expression
+               ("FooBar_[0-9]+",
+                Options =>
+                  [VSS.Regular_Expressions.Case_Insensitive => True,
+                   others                                   => False]);
       begin
          return Placeholder_Regexp.Match (S, Start);
       end Find_Next_Placeholder;
@@ -920,15 +937,15 @@ package body LSP.Ada_Completions is
       -- Post_Pretty_Print --
       -----------------------
 
-      function Post_Pretty_Print (S : Virtual_String) return Virtual_String
-      is
+      function Post_Pretty_Print (S : Virtual_String) return Virtual_String is
          Res : Virtual_String;
       begin
          --  Remove this condition when V725-006 is fixed
          if Ends_With (S, New_Line_Function) then
             declare
-               C : VSS.Strings.Cursors.Iterators.Characters.
-                 Character_Iterator := S.At_Last_Character;
+               C     :
+                 VSS.Strings.Cursors.Iterators.Characters.Character_Iterator :=
+                   S.At_Last_Character;
                Dummy : Boolean;
             begin
                Dummy := C.Backward;
@@ -945,7 +962,8 @@ package body LSP.Ada_Completions is
               Res.Split_Lines
                 (Terminators     =>
                    (VSS.Strings.CR | VSS.Strings.CRLF | VSS.Strings.LF => True,
-                    others => False),
+                    others                                             =>
+                      False),
                  Keep_Terminator => True);
             First : Boolean := True;
          begin
@@ -976,25 +994,22 @@ package body LSP.Ada_Completions is
         and then Result.insertTextFormat.Value = LSP.Enumerations.Snippet
       then
          declare
-            Output      : Unbounded_String;
-            S           : Virtual_String;
-            Tmp_Unit    : Libadalang.Analysis.Analysis_Unit;
-            --  Reuse the provider to avoid loading the runtime for each snippet.
-            Tmp_Context : constant Libadalang.Analysis.Analysis_Context :=
-              Libadalang.Analysis.Create_Context
-                (Unit_Provider =>
-                   Libadalang.Analysis.Unit_Provider (Context.LAL_Context));
+            Output   : Unbounded_String;
+            S        : Virtual_String;
+            Tmp_Unit : Libadalang.Analysis.Analysis_Unit;
          begin
             declare
-               Full : constant String :=
+               Full          : constant String :=
                  VSS.Strings.Conversions.To_UTF_8_String
                    (Prefix & Encode_String (Result.insertText));
-               Error : VSS.Strings.Virtual_String;
-               --  The temporary unit has no filename. Use the destination
-               --  document's base name to honour its source-specific layout
-               --  and keyword casing options when formatting the snippet.
-               Configuration : constant Langkit_Support.Generic_API.Unparsing
-                 .Unparsing_Configuration :=
+               Error         : VSS.Strings.Virtual_String;
+               --  Use the destination document's base name to honour its
+               --  source-specific layout and keyword casing options.
+               Configuration :
+                 constant Langkit_Support
+                            .Generic_API
+                            .Unparsing
+                            .Unparsing_Configuration :=
                    Context.Get_Unparsing_Configuration
                      (Format_Options  => Context.Get_Format_Options,
                       Source_Filename =>
@@ -1007,16 +1022,18 @@ package body LSP.Ada_Completions is
                   return;
                end if;
 
+               --  LAL keeps a unit's parsing rule, so use one unit per rule.
                Tmp_Unit :=
                  Libadalang.Analysis.Get_From_Buffer
-                   (Context  => Tmp_Context,
-                    Filename => "",
+                   (Context  => Context.Snippet_Context,
+                    Filename => Rule'Image,
                     Buffer   => Full,
                     Rule     => Rule);
-               Output := Gnatformat.Formatting.Format
-                 (Unit           => Tmp_Unit,
-                  Format_Options => Context.Get_Format_Options,
-                  Configuration  => Configuration);
+               Output :=
+                 Gnatformat.Formatting.Format
+                   (Unit           => Tmp_Unit,
+                    Format_Options => Context.Get_Format_Options,
+                    Configuration  => Configuration);
 
             exception
                when E : others =>

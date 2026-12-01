@@ -51,7 +51,7 @@ package LSP.Ada_Contexts is
    type Context (Tracer : not null LSP.Tracers.Tracer_Access) is
      tagged limited private;
    --  A context contains a non-aggregate project tree and its associated
-   --  libadalang context.
+   --  libadalang contexts for source analysis and completion snippets.
 
    procedure Initialize
      (Self                : in out Context;
@@ -86,17 +86,17 @@ package LSP.Ada_Contexts is
    --  context after calling this.
 
    function URI_To_File
-     (Self : Context; URI : LSP.Structures.DocumentUri)
-      return GNATCOLL.VFS.Virtual_File;
+     (Self : Context;
+      URI  : LSP.Structures.DocumentUri) return GNATCOLL.VFS.Virtual_File;
 
    procedure Find_All_References
      (Self       : Context;
       Definition : Libadalang.Analysis.Defining_Name;
       Callback   :
         not null access procedure
-          (Name     : Libadalang.Analysis.Name;
-           Kind    : Libadalang.Common.Ref_Result_Kind;
-           Cancel  : in out Boolean));
+          (Name   : Libadalang.Analysis.Name;
+           Kind   : Libadalang.Common.Ref_Result_Kind;
+           Cancel : in out Boolean));
    --  Finds all references to a given defining name in all units of the
    --  context.
 
@@ -128,9 +128,9 @@ package LSP.Ada_Contexts is
       Definition : Libadalang.Analysis.Defining_Name;
       Callback   :
         not null access procedure
-          (Name    : Libadalang.Analysis.Name;
-           Kind    : Libadalang.Common.Ref_Result_Kind;
-           Cancel  : in out Boolean));
+          (Name   : Libadalang.Analysis.Name;
+           Kind   : Libadalang.Common.Ref_Result_Kind;
+           Cancel : in out Boolean));
    --  Return all the enclosing entities that call Definition in all sources
    --  known to this project.
 
@@ -152,9 +152,9 @@ package LSP.Ada_Contexts is
       Imprecise_Results : out Boolean;
       Callback          :
         not null access procedure
-          (Name    : Libadalang.Analysis.Name;
-           Kind    : Libadalang.Common.Ref_Result_Kind;
-           Cancel  : in out Boolean));
+          (Name   : Libadalang.Analysis.Name;
+           Kind   : Libadalang.Common.Ref_Result_Kind;
+           Cancel : in out Boolean));
    --  Get all the references to a given defining name in all units for
    --  renaming purposes: for instance, when called on a tagged type primitive
    --  definition, references to the base subprograms it inherits and to the
@@ -165,14 +165,16 @@ package LSP.Ada_Contexts is
    --  that do not belong to any known project subtree).
 
    function Is_Part_Of_Project
-     (Self : Context; URI : LSP.Structures.DocumentUri) return Boolean;
+     (Self : Context;
+      URI  : LSP.Structures.DocumentUri) return Boolean;
    --  Check if the file designated by the given URI belongs to the project
    --  loaded in the Context.
    --  This returns False for fallback contexts, since fallback contexts
    --  are not linked to any project subtree.
 
    function Is_Part_Of_Project
-     (Self : Context; File : GNATCOLL.VFS.Virtual_File) return Boolean;
+     (Self : Context;
+      File : GNATCOLL.VFS.Virtual_File) return Boolean;
    --  Check if given file belongs to the project loaded in the Context.
    --  This returns False for fallback contexts, since fallback contexts
    --  are not linked to any project subtree.
@@ -220,7 +222,7 @@ package LSP.Ada_Contexts is
    --  Return the analysis units for all Ada sources known to this context
 
    function List_Source_Directories
-      (Self : Context) return LSP.Ada_File_Sets.File_Sets.Set;
+     (Self : Context) return LSP.Ada_File_Sets.File_Sets.Set;
    --  List the source directories, including externally built projects' source
    --  directories when Include_Externally_Built is set to True.
 
@@ -254,24 +256,34 @@ package LSP.Ada_Contexts is
    --  even if Unit is not known by this context.
 
    procedure Include_File
-     (Self : in out Context; File : GNATCOLL.VFS.Virtual_File);
+     (Self : in out Context;
+      File : GNATCOLL.VFS.Virtual_File);
    --  Includes File in Self's source files
 
    procedure Exclude_File
-     (Self : in out Context; File : GNATCOLL.VFS.Virtual_File);
+     (Self : in out Context;
+      File : GNATCOLL.VFS.Virtual_File);
    --  Excludes File from Self's source files
 
    procedure Index_Document
-     (Self : in out Context; Document : in out LSP.Ada_Documents.Document);
+     (Self     : in out Context;
+      Document : in out LSP.Ada_Documents.Document);
    --  Index/reindex the given document in this context
 
    procedure Flush_Document
-     (Self : in out Context; File : GNATCOLL.VFS.Virtual_File);
+     (Self : in out Context;
+      File : GNATCOLL.VFS.Virtual_File);
    --  Revert a document to the state of the file discarding any changes
 
    function LAL_Context
      (Self : Context) return Libadalang.Analysis.Analysis_Context;
    --  Return the LAL context corresponding to Self
+
+   function Snippet_Context
+     (Self : Context) return Libadalang.Analysis.Analysis_Context;
+   --  Return the LAL context used to parse completion snippets. Keep it
+   --  separate from source analysis so reparsing snippets does not invalidate
+   --  the source nodes.
 
    procedure Get_Any_Symbol
      (Self        : Context;
@@ -324,10 +336,10 @@ package LSP.Ada_Contexts is
    --  registered in GPR2's knowledge database).
 
    function Project_Attribute_Value
-     (View         : GPR2.Project.View.Object;
-      Attribute    : GPR2.Q_Attribute_Id;
-      Index        : String := "";
-      Default      : String := "") return String;
+     (View      : GPR2.Project.View.Object;
+      Attribute : GPR2.Q_Attribute_Id;
+      Index     : String := "";
+      Default   : String := "") return String;
    --  Returns the value for the given string project Attribute.
    --  Default is returned if the attribute wasn't set by the user and
    --  has no default value.
@@ -342,10 +354,10 @@ package LSP.Ada_Contexts is
    --  the full list use the Project_Attribute_Values function instead.
 
    function Project_Attribute_Value
-     (Self         : Context;
-      Attribute    : GPR2.Q_Attribute_Id;
-      Index        : String := "";
-      Default      : String := "") return String;
+     (Self      : Context;
+      Attribute : GPR2.Q_Attribute_Id;
+      Index     : String := "";
+      Default   : String := "") return String;
    --  Same as above, but computing the value directly from the context's
    --  root project view.
 
@@ -361,26 +373,31 @@ private
    type Unparsing_Configuration_Cache_Access is
      access Gnatformat.Configuration.Unparsing_Configuration_Cache_Type;
 
-   type Context (Tracer : not null LSP.Tracers.Tracer_Access) is tagged limited
-   record
-      Id             : VSS.Strings.Virtual_String;
-      Unit_Provider  : Libadalang.Analysis.Unit_Provider_Reference;
-      Event_Handler  : Libadalang.Analysis.Event_Handler_Reference;
-      LAL_Context    : Libadalang.Analysis.Analysis_Context;
-      Charset        : Ada.Strings.Unbounded.Unbounded_String;
+   type Context (Tracer : not null LSP.Tracers.Tracer_Access) is
+   tagged limited record
+      Id            : VSS.Strings.Virtual_String;
+      Unit_Provider : Libadalang.Analysis.Unit_Provider_Reference;
+      Event_Handler : Libadalang.Analysis.Event_Handler_Reference;
+      LAL_Context   : Libadalang.Analysis.Analysis_Context;
+      Charset       : Ada.Strings.Unbounded.Unbounded_String;
+
+      Snippet_Context : Libadalang.Analysis.Analysis_Context;
+      --  Use a separate LAL context to parse completion snippets without
+      --  invalidating source nodes. Reuse it to avoid the cost of creating
+      --  a new context for each snippet.
 
       Is_Fallback_Context : Boolean := False;
       --  Indicate that this is a "fallback" context, ie the context
       --  holding any file, in the case no valid project was loaded.
 
-      Tree           : GPR2.Project.Tree.Object := GPR2.Project.Tree.Undefined;
+      Tree : GPR2.Project.Tree.Object := GPR2.Project.Tree.Undefined;
       --  The loaded project tree: we need to keep a reference to this
       --  in order to figure out which files are Ada and which are not.
 
-      Source_Files   : LSP.Ada_File_Sets.Indexed_File_Set;
+      Source_Files : LSP.Ada_File_Sets.Indexed_File_Set;
       --  Cache for the list of Ada source files in the loaded project tree.
 
-      Source_Dirs    : LSP.Ada_File_Sets.File_Sets.Set;
+      Source_Dirs : LSP.Ada_File_Sets.File_Sets.Set;
       --  All the source dirs in the loaded project, including
       --  the externally built projects
 
@@ -405,12 +422,21 @@ private
    end record;
 
    function LAL_Context
-     (Self : Context) return Libadalang.Analysis.Analysis_Context is
-     (Self.LAL_Context);
+     (Self : Context) return Libadalang.Analysis.Analysis_Context
+   is (Self.LAL_Context);
 
-   function List_Files (Self : Context'Class)
-     return LSP.Ada_File_Sets.File_Sets.Set_Iterator_Interfaces
-       .Reversible_Iterator'Class is (Self.Source_Files.Iterate);
+   function Snippet_Context
+     (Self : Context) return Libadalang.Analysis.Analysis_Context
+   is (Self.Snippet_Context);
+
+   function List_Files
+     (Self : Context'Class)
+      return LSP
+               .Ada_File_Sets
+               .File_Sets
+               .Set_Iterator_Interfaces
+               .Reversible_Iterator'Class
+   is (Self.Source_Files.Iterate);
 
    function List_Source_Directories
      (Self : Context) return LSP.Ada_File_Sets.File_Sets.Set
@@ -420,11 +446,11 @@ private
    is (Self.Source_Files.Length);
 
    function Get_Format_Options
-     (Self : Context)
-      return Gnatformat.Configuration.Format_Options_Type
+     (Self : Context) return Gnatformat.Configuration.Format_Options_Type
    is (Self.Format_Options);
 
-   function Get_Documentation_Style (Self : Context) return
-     GNATdoc.Comments.Options.Documentation_Style is (Self.Style);
+   function Get_Documentation_Style
+     (Self : Context) return GNATdoc.Comments.Options.Documentation_Style
+   is (Self.Style);
 
 end LSP.Ada_Contexts;
