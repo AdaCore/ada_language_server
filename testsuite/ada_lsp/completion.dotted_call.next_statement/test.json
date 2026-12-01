@@ -1,0 +1,185 @@
+[
+   {
+      "comment": [
+         "Keep subprogram snippets when an unfinished dotted name absorbs",
+         "the start of the following statement. Omit the receiver parameter.",
+         "Also complete valid multiline dotted names, using snippets only",
+         "when the call does not already have an argument list."
+      ]
+   },
+   {
+      "start": {
+         "cmd": ["${ALS}"]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+               "rootUri": "$URI{.}",
+               "capabilities": {
+                  "textDocument": {
+                     "completion": {
+                        "completionItem": {
+                           "snippetSupport": true
+                        }
+                     }
+                  }
+               },
+               "initializationOptions": {
+                  "ada": {
+                     "useCompletionSnippets": true,
+                     "enableIndexing": false,
+                     "adaFileDiagnostics": false
+                  }
+               }
+            }
+         },
+         "wait": [{"id": 1}]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}",
+                  "languageId": "ada",
+                  "version": 0,
+                  "text": "procedure Main is\n   package Operations is\n      type Receiver is tagged null record;\n      procedure Run (Self : Receiver; Value : Integer) is null;\n   end Operations;\n   use Operations;\n\n   package Foo is\n      package Bar is\n         procedure Hello_World (Value : Integer) is null;\n      end Bar;\n   end Foo;\n\n   Obj : Receiver;\nbegin\n   Obj.\n   --  The parser joins this call to the incomplete dotted name above.\n   Obj.Run (1);\n\n   Foo\n      .Bar\n         .Hello_;\n\n   Foo\n      .Bar\n         .Hello_\n           (42);\nend Main;\n"
+               }
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "textDocument/completion",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}"
+               },
+               "position": {
+                  "line": 15,
+                  "character": 7
+               },
+               "context": {
+                  "triggerKind": 2,
+                  "triggerCharacter": "."
+               }
+            }
+         },
+         "wait": [
+            {
+               "id": 2,
+               "result": {
+                  "isIncomplete": false,
+                  "items": [
+                     {
+                        "label": "Run",
+                        "insertText": "Run (${1:Value : Integer})$0",
+                        "insertTextFormat": 2
+                     }
+                  ]
+               }
+            }
+         ]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "textDocument/completion",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}"
+               },
+               "position": {
+                  "line": 21,
+                  "character": 16
+               },
+               "context": {
+                  "triggerKind": 1
+               }
+            }
+         },
+         "wait": [
+            {
+               "id": 3,
+               "result": {
+                  "isIncomplete": false,
+                  "items": [
+                     {
+                        "label": "Hello_World",
+                        "insertText": "Hello_World (${1:Value : Integer})$0",
+                        "insertTextFormat": 2
+                     }
+                  ]
+               }
+            }
+         ]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "textDocument/completion",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}"
+               },
+               "position": {
+                  "line": 25,
+                  "character": 16
+               },
+               "context": {
+                  "triggerKind": 1
+               }
+            }
+         },
+         "wait": [
+            {
+               "id": 4,
+               "result": {
+                  "isIncomplete": false,
+                  "items": [
+                     {
+                        "label": "Hello_World",
+                        "insertText": "<ABSENT>",
+                        "insertTextFormat": "<ABSENT>",
+                        "textEdit": "<ABSENT>"
+                     }
+                  ]
+               }
+            }
+         ]
+      }
+   },
+   {
+      "stop": {
+         "exit_code": 0
+      }
+   }
+]
