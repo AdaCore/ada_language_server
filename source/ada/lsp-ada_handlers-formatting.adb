@@ -83,6 +83,8 @@ package body LSP.Ada_Handlers.Formatting is
       --  {"foobar_1" : "$1", "foobar_2" : "${2: Integer}"}
       --  $0 will not be replaced
 
+      Placeholder_Prefix : Virtual_String := "foobar_";
+
       function Encode_String (S : Virtual_String) return Virtual_String;
       --  Create pseudo code for the snippet
 
@@ -90,7 +92,7 @@ package body LSP.Ada_Handlers.Formatting is
       --  Recreate the snippet via the pseudo code
 
       function Snippet_Placeholder (S : Virtual_String) return Virtual_String
-      is ("foobar_" & S);
+      is (Placeholder_Prefix & S);
       --  Generate a fake entity for a snippet (S is the index of the snippet)
       --  The length of the placeholder will affect where the strings is cut
       --  to avoid exceeding line length => 8/9 characters seems to be
@@ -254,7 +256,7 @@ package body LSP.Ada_Handlers.Formatting is
          Placeholder_Regexp :
            constant VSS.Regular_Expressions.Regular_Expression :=
              VSS.Regular_Expressions.To_Regular_Expression
-               ("FooBar_[0-9]+",
+               (Placeholder_Prefix & "[0-9]+",
                 Options =>
                   [VSS.Regular_Expressions.Case_Insensitive => True,
                    others                                   => False]);
@@ -318,6 +320,13 @@ package body LSP.Ada_Handlers.Formatting is
    begin
       Formatted.Clear;
       Success := False;
+
+      --  Keep real names in the snippet distinct from temporary identifiers.
+      while Find_Next_Placeholder (Text, Text.At_First_Character).Has_Match
+      loop
+         Placeholder_Prefix.Prepend ("als_");
+      end loop;
+
       declare
          Output   : Unbounded_String;
          S        : Virtual_String;

@@ -24,12 +24,14 @@ procedure Main is
    use Ops;
 
    procedure Small_Name (A : out Integer; B : in out Integer) is null;
+   procedure Foobar_1 (A : out Integer; B : in out Integer) is null;
    procedure No_Args is null;
    Obj : Receiver;
    Value : Integer;
 begin
    Long_N;
    Small_N;
+   Foob;
    No_Ar;
    Val;
    Ops.Long_N;
