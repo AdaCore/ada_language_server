@@ -49,7 +49,7 @@ package LSP.Ada_Handlers.Formatting is
       Success  : out Boolean;
       Response : out LSP.Structures.TextEdit_Vector;
       Error    : out LSP.Errors.ResponseError)
-        with Pre => not LSP.Utils.Is_Empty_Range (Span);
+   with Pre => not LSP.Utils.Is_Empty_Range (Span);
    --  Format the text of the given document in the given range (span).
    --  When Narrow, restrict the edits to only affect the lines in Span.
 

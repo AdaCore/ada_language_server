@@ -68,8 +68,8 @@ package body LSP.Ada_Handlers.Formatting is
       --  Count the number of Blank characters at the start
       while Character_It.Forward loop
          if Character_It.Element = VSS.Characters.Latin.Space
-           or else Character_It.Element
-                   = VSS.Characters.Latin.Character_Tabulation
+           or else
+             Character_It.Element = VSS.Characters.Latin.Character_Tabulation
          then
             First_Non_Blank := First_Non_Blank + 1;
          else
@@ -204,50 +204,54 @@ package body LSP.Ada_Handlers.Formatting is
       UTF_8 : constant Ada.Strings.Unbounded.Unbounded_String :=
         Ada.Strings.Unbounded.To_Unbounded_String ("utf-8");
 
-      function Start_Sloc (Span : Langkit_Support.Slocs.Source_Location_Range)
-        return Langkit_Support.Slocs.Source_Location
-          renames Langkit_Support.Slocs.Start_Sloc;
+      function Start_Sloc
+        (Span : Langkit_Support.Slocs.Source_Location_Range)
+         return Langkit_Support.Slocs.Source_Location
+      renames Langkit_Support.Slocs.Start_Sloc;
 
-      function End_Sloc (Span : Langkit_Support.Slocs.Source_Location_Range)
-        return Langkit_Support.Slocs.Source_Location
-          renames Langkit_Support.Slocs.End_Sloc;
+      function End_Sloc
+        (Span : Langkit_Support.Slocs.Source_Location_Range)
+         return Langkit_Support.Slocs.Source_Location
+      renames Langkit_Support.Slocs.End_Sloc;
 
-      function Sloc_Range (Token : Libadalang.Common.Token_Reference)
-        return Langkit_Support.Slocs.Source_Location_Range is
-          (Libadalang.Common.Sloc_Range
-             (Libadalang.Common.Data (Token)));
+      function Sloc_Range
+        (Token : Libadalang.Common.Token_Reference)
+         return Langkit_Support.Slocs.Source_Location_Range
+      is (Libadalang.Common.Sloc_Range (Libadalang.Common.Data (Token)));
 
-      function Start_Sloc (Token : Libadalang.Common.Token_Reference)
-        return Langkit_Support.Slocs.Source_Location is
-          (Start_Sloc (Sloc_Range (Token)));
+      function Start_Sloc
+        (Token : Libadalang.Common.Token_Reference)
+         return Langkit_Support.Slocs.Source_Location
+      is (Start_Sloc (Sloc_Range (Token)));
 
-      function End_Sloc (Token : Libadalang.Common.Token_Reference)
-        return Langkit_Support.Slocs.Source_Location is
-          (End_Sloc (Sloc_Range (Token)));
+      function End_Sloc
+        (Token : Libadalang.Common.Token_Reference)
+         return Langkit_Support.Slocs.Source_Location
+      is (End_Sloc (Sloc_Range (Token)));
 
       function Is_Inside
         (Sloc : Langkit_Support.Slocs.Source_Location;
-         Span : Langkit_Support.Slocs.Source_Location_Range) return Boolean is
-          (Langkit_Support.Slocs.Compare (Span, Sloc) = Inside);
+         Span : Langkit_Support.Slocs.Source_Location_Range) return Boolean
+      is (Langkit_Support.Slocs.Compare (Span, Sloc) = Inside);
 
-      function Index (Token : Libadalang.Common.Token_Reference)
-        return Langkit_Support.Token_Data_Handlers.Token_Index is
-          (Libadalang.Common.Index
-             (Libadalang.Common.Data (Token)));
+      function Index
+        (Token : Libadalang.Common.Token_Reference)
+         return Langkit_Support.Token_Data_Handlers.Token_Index
+      is (Libadalang.Common.Index (Libadalang.Common.Data (Token)));
 
       function Get_Start_Token
         (TDH : Langkit_Support.Token_Data_Handlers.Token_Data_Handler)
-          return Langkit_Support.Token_Data_Handlers.Token_Or_Trivia_Index;
+         return Langkit_Support.Token_Data_Handlers.Token_Or_Trivia_Index;
       --  Return the very first (non-trivia) token in TDH
 
       function Get_First_Token
         (From : Langkit_Support.Slocs.Source_Location)
-          return Libadalang.Common.Token_Reference;
+         return Libadalang.Common.Token_Reference;
       --  Get first (non-trivia) token after From
 
       function Get_Last_Token
         (To : Langkit_Support.Slocs.Source_Location)
-          return Libadalang.Common.Token_Reference;
+         return Libadalang.Common.Token_Reference;
       --  Get last (non-trivia) token before To
 
       type Spacing is record
@@ -291,13 +295,15 @@ package body LSP.Ada_Handlers.Formatting is
 
       function Get_First_Token
         (From : Langkit_Support.Slocs.Source_Location)
-          return Libadalang.Common.Token_Reference
+         return Libadalang.Common.Token_Reference
       is
          Result : Libadalang.Common.Token_Reference :=
            Unit.Lookup_Token (From);
       begin
-         while Result /= Libadalang.Common.No_Token and then
-           (Libadalang.Common.Is_Trivia (Result) or Start_Sloc (Result) < From)
+         while Result /= Libadalang.Common.No_Token
+           and then
+             (Libadalang.Common.Is_Trivia (Result)
+              or Start_Sloc (Result) < From)
          loop
             Result := Libadalang.Common.Next (@, True);
          end loop;
@@ -311,12 +317,13 @@ package body LSP.Ada_Handlers.Formatting is
 
       function Get_Last_Token
         (To : Langkit_Support.Slocs.Source_Location)
-          return Libadalang.Common.Token_Reference
+         return Libadalang.Common.Token_Reference
       is
          Result : Libadalang.Common.Token_Reference := Unit.Lookup_Token (To);
       begin
-         while Result /= Libadalang.Common.No_Token and then
-           (Libadalang.Common.Is_Trivia (Result) or End_Sloc (Result) > To)
+         while Result /= Libadalang.Common.No_Token
+           and then
+             (Libadalang.Common.Is_Trivia (Result) or End_Sloc (Result) > To)
          loop
             Result := Libadalang.Common.Previous (@, True);
          end loop;
@@ -330,16 +337,14 @@ package body LSP.Ada_Handlers.Formatting is
 
       function Get_Start_Token
         (TDH : Langkit_Support.Token_Data_Handlers.Token_Data_Handler)
-          return Langkit_Support.Token_Data_Handlers.Token_Or_Trivia_Index
+         return Langkit_Support.Token_Data_Handlers.Token_Or_Trivia_Index
       is
          Result : Langkit_Support.Token_Data_Handlers.Token_Or_Trivia_Index :=
            Langkit_Support.Token_Data_Handlers.First_Token_Or_Trivia (TDH);
       begin
-         if Result.Token
-           = Langkit_Support.Token_Data_Handlers.No_Token_Index
+         if Result.Token = Langkit_Support.Token_Data_Handlers.No_Token_Index
          then
-            Result :=
-              Langkit_Support.Token_Data_Handlers.Next (@, TDH, True);
+            Result := Langkit_Support.Token_Data_Handlers.Next (@, TDH, True);
          end if;
 
          return Result;
@@ -375,9 +380,10 @@ package body LSP.Ada_Handlers.Formatting is
       is
          use all type Libadalang.Common.Token_Kind;
 
-         function Kind (Token : Libadalang.Common.Token_Reference)
-           return Libadalang.Common.Token_Kind is
-             (Libadalang.Common.Kind (Libadalang.Common.Data (Token)));
+         function Kind
+           (Token : Libadalang.Common.Token_Reference)
+            return Libadalang.Common.Token_Kind
+         is (Libadalang.Common.Kind (Libadalang.Common.Data (Token)));
 
          Next    : Libadalang.Common.Token_Reference := Token;
          Forward : constant Boolean := Start_Sloc (Token) < Sloc;
@@ -418,14 +424,16 @@ package body LSP.Ada_Handlers.Formatting is
       is
          use all type VSS.Characters.General_Category;
 
-         function Is_New_Line (Item : Wide_Wide_Character) return Boolean is
-           (Item in Ada.Characters.Wide_Wide_Latin_1.CR
+         function Is_New_Line (Item : Wide_Wide_Character) return Boolean
+         is (Item
+             in Ada.Characters.Wide_Wide_Latin_1.CR
               | Ada.Characters.Wide_Wide_Latin_1.LF);
 
-         function Is_Space (Item : Wide_Wide_Character) return Boolean is
-           (VSS.Characters.Get_General_Category
-              (VSS.Characters.Virtual_Character'Base (Item)) = Space_Separator
-            or Item = Ada.Characters.Wide_Wide_Latin_1.HT);
+         function Is_Space (Item : Wide_Wide_Character) return Boolean
+         is (VSS.Characters.Get_General_Category
+               (VSS.Characters.Virtual_Character'Base (Item))
+             = Space_Separator
+             or Item = Ada.Characters.Wide_Wide_Latin_1.HT);
 
       begin
          for J in reverse TDH.Source_First .. From - 1 loop
@@ -542,25 +550,31 @@ package body LSP.Ada_Handlers.Formatting is
 
       Fix.Start_Token := Get_Start_Token (Fix.TDH);
 
-      Fix.First_Token.Token := Fix.Start_Token.Token +
-        Index (Origin.First_Token) - Index (Origin.Start_Token);
+      Fix.First_Token.Token :=
+        Fix.Start_Token.Token
+        + Index (Origin.First_Token)
+        - Index (Origin.Start_Token);
 
-      Fix.Last_Token.Token := Fix.Start_Token.Token +
-        Index (Origin.Last_Token) - Index (Origin.Start_Token);
+      Fix.Last_Token.Token :=
+        Fix.Start_Token.Token
+        + Index (Origin.Last_Token)
+        - Index (Origin.Start_Token);
 
-      Fix.From := Langkit_Support.Token_Data_Handlers.Get_Token
-        (Fix.TDH, Fix.First_Token.Token).Source_First;
+      Fix.From :=
+        Langkit_Support.Token_Data_Handlers.Get_Token
+          (Fix.TDH, Fix.First_Token.Token)
+          .Source_First;
 
-      Fix.To := Langkit_Support.Token_Data_Handlers.Get_Token
-        (Fix.TDH, Fix.Last_Token.Token).Source_Last;
+      Fix.To :=
+        Langkit_Support.Token_Data_Handlers.Get_Token
+          (Fix.TDH, Fix.Last_Token.Token)
+          .Source_Last;
 
-      Rewind_To_Begin_Of_Line
-        (Fix.TDH,
-         Fix.From,
-         Padding.New_Line_Before);
+      Rewind_To_Begin_Of_Line (Fix.TDH, Fix.From, Padding.New_Line_Before);
 
-      Result := VSS.Strings.To_Virtual_String
-        (Fix.TDH.Source_Buffer (Fix.From .. Fix.To));
+      Result :=
+        VSS.Strings.To_Virtual_String
+          (Fix.TDH.Source_Buffer (Fix.From .. Fix.To));
 
       Result.Append (VSS.Characters.Latin.Line_Feed);
 
@@ -632,8 +646,8 @@ package body LSP.Ada_Handlers.Formatting is
          else
            Document.Slice
              (((0, 0),
-               (Natural'Min (Document.Line_Count - 1,
-                Actual_Span.an_end.line + 1),
+               (Natural'Min
+                  (Document.Line_Count - 1, Actual_Span.an_end.line + 1),
                 0))));
       --  Get the relevant buffer to indent.
       --  If no span is provided, get the whole document buffer.
@@ -781,7 +795,7 @@ package body LSP.Ada_Handlers.Formatting is
 
          if LSP_Options.gnatKeywordCasing.Is_Set then
             case LSP_Options.gnatKeywordCasing.Value is
-               when LSP.Enumerations.Keep  =>
+               when LSP.Enumerations.Keep =>
                   Format_Options_Builder.With_Keyword_Casing (Keep);
 
                when LSP.Enumerations.Lower =>
@@ -794,19 +808,19 @@ package body LSP.Ada_Handlers.Formatting is
 
          if LSP_Options.gnatIdentifierCasing.Is_Set then
             case LSP_Options.gnatIdentifierCasing.Value is
-               when LSP.Enumerations.Keep       =>
+               when LSP.Enumerations.Keep =>
                   Format_Options_Builder.With_Identifier_Casing (Keep);
 
                when LSP.Enumerations.Definition =>
                   Format_Options_Builder.With_Identifier_Casing (Definition);
 
-               when LSP.Enumerations.Lower      =>
+               when LSP.Enumerations.Lower =>
                   Format_Options_Builder.With_Identifier_Casing (Lower);
 
-               when LSP.Enumerations.Upper      =>
+               when LSP.Enumerations.Upper =>
                   Format_Options_Builder.With_Identifier_Casing (Upper);
 
-               when LSP.Enumerations.Mixed      =>
+               when LSP.Enumerations.Mixed =>
                   Format_Options_Builder.With_Identifier_Casing (Mixed);
             end case;
          end if;
