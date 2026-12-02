@@ -724,7 +724,6 @@ package body LSP.Ada_Completions is
                             (Document.To_Source_Location (Span.start).Column)
                           - 1,
                         Span     => Span,
-                        Rule     => Libadalang.Common.Param_Assoc_Rule,
                         Result   => Item);
                      Result.Append (Item);
                   end;
@@ -744,10 +743,13 @@ package body LSP.Ada_Completions is
       Prefix   : VSS.Strings.Virtual_String;
       Offset   : Natural;
       Span     : LSP.Structures.A_Range;
-      Rule     : Libadalang.Common.Grammar_Rule;
       Result   : in out LSP.Structures.CompletionItem)
    is
       use LSP.Ada_Contexts;
+
+      Rule : constant Libadalang.Common.Grammar_Rule :=
+        Libadalang.Common.Param_Assoc_Rule;
+      --  A parameter association can contain a call or an aggregate.
 
       Encoding : Encoding_Maps.Map;
       --  Map of Snippet fake name to snippet:

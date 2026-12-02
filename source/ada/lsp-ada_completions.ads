@@ -70,13 +70,12 @@ package LSP.Ada_Completions is
       --  The completion item's weight. Used for sorting on the client-side.
    end record;
 
-   package Completion_Maps is new
-     Ada.Containers.Hashed_Maps
-       (Key_Type        => Libadalang.Analysis.Defining_Name,
-        Element_Type    => Name_Information,
-        Hash            => Hash,
-        Equivalent_Keys => Is_Full_Sloc_Equal,
-        "="             => "=");
+   package Completion_Maps is new Ada.Containers.Hashed_Maps
+     (Key_Type        => Libadalang.Analysis.Defining_Name,
+      Element_Type    => Name_Information,
+      Hash            => Hash,
+      Equivalent_Keys => Is_Full_Sloc_Equal,
+      "="             => "=");
 
    type Completion_Result_Kind is (Name_Map, Completion_List);
 
@@ -142,12 +141,11 @@ package LSP.Ada_Completions is
       Prefix   : VSS.Strings.Virtual_String;
       Offset   : Natural;
       Span     : LSP.Structures.A_Range;
-      Rule     : Libadalang.Common.Grammar_Rule;
       Result   : in out LSP.Structures.CompletionItem);
    --  If Result is a snippet then generate a textEdit over span using
    --  GNATformat.
    --  Prefix is empty when the snippet already includes the complete call.
-   --  Rule must match the content of "Prefix & Result.insertText.Value".
+   --  Parse calls and aggregates as parameter associations.
 
    procedure Set_Completion_Item_Documentation
      (Handler                 : in out LSP.Ada_Handlers.Message_Handler;
@@ -166,12 +164,12 @@ package LSP.Ada_Completions is
 
 private
 
-   function Skip_Dotted_Names (Node : Libadalang.Analysis.Ada_Node)
-      return Libadalang.Analysis.Ada_Node;
+   function Skip_Dotted_Names
+     (Node : Libadalang.Analysis.Ada_Node) return Libadalang.Analysis.Ada_Node;
    --  While Node.Kind is the Dotted_Name go up.
 
-   function Is_End_Token (Token : Libadalang.Common.Token_Reference)
-      return Boolean;
+   function Is_End_Token
+     (Token : Libadalang.Common.Token_Reference) return Boolean;
    --  Check if Token is <end>.
 
 end LSP.Ada_Completions;
