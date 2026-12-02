@@ -31,6 +31,18 @@ with VSS.Strings;
 
 package LSP.Ada_Handlers.Formatting is
 
+   procedure Format_Snippet
+     (Context   : LSP.Ada_Contexts.Context;
+      URI       : LSP.Structures.DocumentUri;
+      Text      : VSS.Strings.Virtual_String;
+      Offset    : Natural;
+      Formatted : out VSS.Strings.Virtual_String;
+      Success   : out Boolean);
+   --  Format a call or aggregate independently of the source document.
+   --  Use URI for source-specific formatting options and Offset for the
+   --  indentation of continuation lines. Preserve snippet placeholders.
+   --  On failure, Success is False and the caller should keep the original.
+
    procedure Format
      (Context  : LSP.Ada_Contexts.Context;
       Document : not null LSP.Ada_Documents.Document_Access;
