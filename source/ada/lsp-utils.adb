@@ -45,7 +45,7 @@ package body LSP.Utils is
 
    function To_Unbounded_String
      (Input : Standard.Utils.Char_Vectors.Char_Vector)
-       return Ada.Strings.Unbounded.Unbounded_String;
+      return Ada.Strings.Unbounded.Unbounded_String;
    --  Convert Input to unbounded string.
 
    ------------------
@@ -75,13 +75,13 @@ package body LSP.Utils is
    -------------------
 
    procedure Format_Vector
-     (Cmd       : Standard.Utils.Command_Lines.Command_Line;
-      Input     : Standard.Utils.Char_Vectors.Char_Vector;
-      Node      : Libadalang.Analysis.Ada_Node;
-      In_Sloc   : Langkit_Support.Slocs.Source_Location_Range;
-      Output    : out Standard.Utils.Char_Vectors.Char_Vector;
-      Out_Sloc  : out Langkit_Support.Slocs.Source_Location_Range;
-      Messages  : out Pp.Scanner.Source_Message_Vector)
+     (Cmd      : Standard.Utils.Command_Lines.Command_Line;
+      Input    : Standard.Utils.Char_Vectors.Char_Vector;
+      Node     : Libadalang.Analysis.Ada_Node;
+      In_Sloc  : Langkit_Support.Slocs.Source_Location_Range;
+      Output   : out Standard.Utils.Char_Vectors.Char_Vector;
+      Out_Sloc : out Langkit_Support.Slocs.Source_Location_Range;
+      Messages : out Pp.Scanner.Source_Message_Vector)
    is
       use type Langkit_Support.Slocs.Source_Location_Range;
 
@@ -124,7 +124,9 @@ package body LSP.Utils is
       begin
          if Libadalang.Common.Is_Trivia (Result) then
             Result :=
-              Libadalang.Common.Previous (Result, Exclude_Trivia => True);
+              Libadalang.Common.Previous
+                (Result,
+                 Exclude_Trivia => True);
          end if;
 
          return Result;
@@ -170,9 +172,10 @@ package body LSP.Utils is
             Ok := False;
 
             for J in Index + 1 .. Index + Max_Look_Ahead loop
-               Next_Kind := Libadalang.Common.To_Token_Kind
-                 (Langkit_Support.Token_Data_Handlers.Get_Token
-                    (TDH, J).Kind);
+               Next_Kind :=
+                 Libadalang.Common.To_Token_Kind
+                   (Langkit_Support.Token_Data_Handlers.Get_Token (TDH, J)
+                      .Kind);
 
                if Next_Kind = Kind then
                   Ok := True;
@@ -190,7 +193,10 @@ package body LSP.Utils is
          Ok := True;  --  Now Out_Stop is synchronized with Input
 
          while Input /= In_Stop loop
-            Input := Libadalang.Common.Next (Input, Exclude_Trivia => True);
+            Input :=
+              Libadalang.Common.Next
+                (Input,
+                 Exclude_Trivia => True);
             Find_Next_Token
               (Libadalang.Common.Kind (Libadalang.Common.Data (Input)),
                Out_Stop,
@@ -234,8 +240,7 @@ package body LSP.Utils is
       Ok         : Boolean;
 
    begin
-      Pp.Actions.Format_Vector
-        (Cmd, Input, Node, Output, Messages);
+      Pp.Actions.Format_Vector (Cmd, Input, Node, Output, Messages);
 
       if In_Sloc = Langkit_Support.Slocs.No_Source_Location_Range then
          --  Return full range of Output
@@ -245,7 +250,8 @@ package body LSP.Utils is
 
          return;
 
-      elsif Node.Unit.Token_Count = 0 then  --  Ignore a cornercase for now
+      elsif Node.Unit.Token_Count = 0 then
+         --  Ignore a cornercase for now
          Out_Sloc := Langkit_Support.Slocs.No_Source_Location_Range;
          Langkit_Support.Symbols.Destroy (Symbols);
 
@@ -275,19 +281,21 @@ package body LSP.Utils is
       if Ok then
          Out_Sloc.Start_Line :=
            Langkit_Support.Token_Data_Handlers.Sloc_Start
-             (TDH, Langkit_Support.Token_Data_Handlers.Get_Token
-                (TDH, From_Index)).Line
+             (TDH,
+              Langkit_Support.Token_Data_Handlers.Get_Token (TDH, From_Index))
+             .Line
            + In_Sloc.Start_Line
-           - Libadalang.Common.Sloc_Range
-              (Libadalang.Common.Data (From)).Start_Line;
+           - Libadalang.Common.Sloc_Range (Libadalang.Common.Data (From))
+               .Start_Line;
 
          Out_Sloc.End_Line :=
            Langkit_Support.Token_Data_Handlers.Sloc_End
-             (TDH, Langkit_Support.Token_Data_Handlers.Get_Token
-                (TDH, To_Index)).Line
+             (TDH,
+              Langkit_Support.Token_Data_Handlers.Get_Token (TDH, To_Index))
+             .Line
            + In_Sloc.End_Line
-           - Libadalang.Common.Sloc_Range
-              (Libadalang.Common.Data (To)).End_Line;
+           - Libadalang.Common.Sloc_Range (Libadalang.Common.Data (To))
+               .End_Line;
 
          Out_Sloc.Start_Column := 1;
          Out_Sloc.End_Column := 1;
@@ -303,89 +311,88 @@ package body LSP.Utils is
 
    function Get_Decl_Kind
      (Node         : Libadalang.Analysis.Basic_Decl;
-      Ignore_Local : Boolean := False)
-        return LSP.Enumerations.SymbolKind
+      Ignore_Local : Boolean := False) return LSP.Enumerations.SymbolKind
    is
       use Libadalang.Common;
    begin
       case Node.Kind is
-         when Ada_Classic_Subp_Decl |
-              Ada_Base_Subp_Body |
-              Ada_Entry_Body_Range |
-              Ada_Entry_Decl_Range |
-              Ada_Generic_Subp_Decl_Range |
-              Ada_Generic_Subp_Instantiation_Range |
-              Ada_Generic_Subp_Renaming_Decl_Range |
-              Ada_Subp_Body_Stub_Range  =>
+         when Ada_Classic_Subp_Decl
+            | Ada_Base_Subp_Body
+            | Ada_Entry_Body_Range
+            | Ada_Entry_Decl_Range
+            | Ada_Generic_Subp_Decl_Range
+            | Ada_Generic_Subp_Instantiation_Range
+            | Ada_Generic_Subp_Renaming_Decl_Range
+            | Ada_Subp_Body_Stub_Range =>
             return LSP.Enumerations.A_Function;
 
-         when Ada_Component_Decl |
-              Ada_Discriminant_Spec =>
+         when Ada_Component_Decl | Ada_Discriminant_Spec =>
             return LSP.Enumerations.Field;
 
-         when Ada_Generic_Formal_Obj_Decl |
-              Ada_Param_Spec |
-              Ada_Exception_Handler |
-              Ada_Object_Decl |
-              Ada_Extended_Return_Stmt_Object_Decl |
-              Ada_Single_Protected_Decl |
-              Ada_Single_Task_Decl =>
-            return (if Ignore_Local
-                    then LSP.Enumerations.A_Null
-                    else
-                      (if Laltools.Common.Is_Constant (Node)
-                       then LSP.Enumerations.A_Constant
-                       else LSP.Enumerations.Variable));
+         when Ada_Generic_Formal_Obj_Decl
+            | Ada_Param_Spec
+            | Ada_Exception_Handler
+            | Ada_Object_Decl
+            | Ada_Extended_Return_Stmt_Object_Decl
+            | Ada_Single_Protected_Decl
+            | Ada_Single_Task_Decl =>
+            return
+              (if Ignore_Local
+               then LSP.Enumerations.A_Null
+               else
+                 (if Laltools.Common.Is_Constant (Node)
+                  then LSP.Enumerations.A_Constant
+                  else LSP.Enumerations.Variable));
 
-         when Ada_Base_Package_Decl |
-              Ada_Generic_Formal_Package |
-              Ada_Generic_Package_Decl |
-              Ada_Generic_Package_Renaming_Decl |
-              Ada_Package_Renaming_Decl =>
+         when Ada_Base_Package_Decl
+            | Ada_Generic_Formal_Package
+            | Ada_Generic_Package_Decl
+            | Ada_Generic_Package_Renaming_Decl
+            | Ada_Package_Renaming_Decl =>
             return LSP.Enumerations.A_Package;
 
-         when Ada_Package_Body_Stub |
-              Ada_Protected_Body_Stub |
-              Ada_Task_Body_Stub |
-              Ada_Package_Body |
-              Ada_Protected_Body |
-              Ada_Task_Body =>
+         when Ada_Package_Body_Stub
+            | Ada_Protected_Body_Stub
+            | Ada_Task_Body_Stub
+            | Ada_Package_Body
+            | Ada_Protected_Body
+            | Ada_Task_Body =>
             return LSP.Enumerations.Module;
 
          when Ada_Concrete_Type_Decl =>
-            return (if Laltools.Common.Is_Structure (Node)
-                    then LSP.Enumerations.Struct
-                    else LSP.Enumerations.Class);
+            return
+              (if Laltools.Common.Is_Structure (Node)
+               then LSP.Enumerations.Struct
+               else LSP.Enumerations.Class);
 
-         when Ada_Generic_Formal_Type_Decl |
-              Ada_Classwide_Type_Decl |
-              Ada_Incomplete_Type_Decl |
-              Ada_Incomplete_Tagged_Type_Decl |
-              Ada_Protected_Type_Decl |
-              Ada_Task_Type_Decl |
-              Ada_Subtype_Decl |
-              Ada_Anonymous_Type_Decl |
-              Ada_Synth_Anonymous_Type_Decl =>
+         when Ada_Generic_Formal_Type_Decl
+            | Ada_Classwide_Type_Decl
+            | Ada_Incomplete_Type_Decl
+            | Ada_Incomplete_Tagged_Type_Decl
+            | Ada_Protected_Type_Decl
+            | Ada_Task_Type_Decl
+            | Ada_Subtype_Decl
+            | Ada_Anonymous_Type_Decl
+            | Ada_Synth_Anonymous_Type_Decl =>
             return LSP.Enumerations.Class;
 
-         when Ada_Entry_Index_Spec |
-              Ada_Number_Decl =>
+         when Ada_Entry_Index_Spec | Ada_Number_Decl =>
             return LSP.Enumerations.Number;
 
          when Ada_Enum_Literal_Decl =>
-            return (if Ignore_Local
-                    then LSP.Enumerations.A_Null
-                    else LSP.Enumerations.Enum);
+            return
+              (if Ignore_Local
+               then LSP.Enumerations.A_Null
+               else LSP.Enumerations.Enum);
 
          when Ada_Exception_Decl =>
             return LSP.Enumerations.String;
 
-         when Ada_For_Loop_Var_Decl |
-              Ada_Label_Decl |
-              Ada_Named_Stmt_Decl =>
-            return (if Ignore_Local
-                    then LSP.Enumerations.A_Null
-                    else LSP.Enumerations.A_Constant);
+         when Ada_For_Loop_Var_Decl | Ada_Label_Decl | Ada_Named_Stmt_Decl =>
+            return
+              (if Ignore_Local
+               then LSP.Enumerations.A_Null
+               else LSP.Enumerations.A_Constant);
 
          when others =>
             null;
@@ -406,7 +413,7 @@ package body LSP.Utils is
       return
         (uri     =>
            (VSS.Strings.Conversions.To_Virtual_String
-                (URIs.Conversions.From_File (Unit.Get_Filename))
+              (URIs.Conversions.From_File (Unit.Get_Filename))
             with null record),
          a_range => To_Range (Span),
          alsKind => LSP.Constants.Empty,
@@ -418,19 +425,20 @@ package body LSP.Utils is
    -----------------------
 
    function Get_Node_Location
-     (Node : Libadalang.Analysis.Ada_Node'Class)
-      return LSP.Structures.Location is
+     (Node : Libadalang.Analysis.Ada_Node'Class) return LSP.Structures.Location
+   is
    begin
       return Get_Location (Node.Unit, Node.Sloc_Range);
    end Get_Node_Location;
 
-   function Image (Value : LSP.Structures.Integer_Or_Virtual_String)
-     return VSS.Strings.Virtual_String is
-       (case Value.Is_Integer is
-           when True => VSS.Strings.Templates.Format
-                     ("{}",
-                      VSS.Strings.Formatters.Integers.Image (Value.Integer)),
-           when False => Value.Virtual_String);
+   function Image
+     (Value : LSP.Structures.Integer_Or_Virtual_String)
+      return VSS.Strings.Virtual_String
+   is (case Value.Is_Integer is
+         when True  =>
+           VSS.Strings.Templates.Format
+             ("{}", VSS.Strings.Formatters.Integers.Image (Value.Integer)),
+         when False => Value.Virtual_String);
 
    ------------------
    -- Is_Synthetic --
@@ -458,12 +466,12 @@ package body LSP.Utils is
      (Node : Libadalang.Analysis.Ada_Node'Class)
       return VSS.Strings.Virtual_String
    is
-      package Line_Number_Formatters is
-        new VSS.Strings.Formatters.Generic_Modulars
+      package Line_Number_Formatters is new
+        VSS.Strings.Formatters.Generic_Modulars
           (Libadalang.Slocs.Line_Number);
 
-      package Column_Number_Formatters is
-        new VSS.Strings.Formatters.Generic_Modulars
+      package Column_Number_Formatters is new
+        VSS.Strings.Formatters.Generic_Modulars
           (Libadalang.Slocs.Column_Number);
 
       File     : constant GNATCOLL.VFS.Virtual_File :=
@@ -510,7 +518,7 @@ package body LSP.Utils is
 
       begin
          while VSS.Unicode.UTF16_Code_Unit_Offset (Span.start.character)
-                 /= J1.First_UTF16_Offset - U1
+           /= J1.First_UTF16_Offset - U1
            and then J1.Forward
          loop
             null;
@@ -537,7 +545,7 @@ package body LSP.Utils is
               J2.First_UTF16_Offset;
          begin
             while VSS.Unicode.UTF16_Code_Unit_Offset (Span.an_end.character)
-                    /= J2.First_UTF16_Offset - U2
+              /= J2.First_UTF16_Offset - U2
               and then J2.Forward
             loop
                null;
@@ -562,8 +570,9 @@ package body LSP.Utils is
    function Overlaps (Left, Right : LSP.Structures.A_Range) return Boolean is
    begin
       --  Two ranges overlap unless one ends strictly before the other begins.
-      return not (Before (Left.an_end, Right.start)
-                    or else Before (Right.an_end, Left.start));
+      return
+        not (Before (Left.an_end, Right.start)
+             or else Before (Right.an_end, Left.start));
    end Overlaps;
 
    --------------
@@ -571,9 +580,12 @@ package body LSP.Utils is
    --------------
 
    function In_Range
-     (Position : LSP.Structures.Position; Span : LSP.Structures.A_Range)
-      return Boolean
-   is (Overlaps ((start => Position, an_end => Position), Span));
+     (Position : LSP.Structures.Position;
+      Span     : LSP.Structures.A_Range) return Boolean
+   is (Overlaps
+         ((start  => Position,
+           an_end => Position),
+          Span));
 
    --------------
    -- To_Range --
@@ -586,18 +598,22 @@ package body LSP.Utils is
       use type Langkit_Support.Slocs.Source_Location_Range;
 
       Result : constant LSP.Structures.A_Range :=
-        (if Value = Langkit_Support.Slocs.No_Source_Location_Range then
-           LSP.Constants.Empty
+        (if Value = Langkit_Support.Slocs.No_Source_Location_Range
+         then LSP.Constants.Empty
          else
-           (start =>
-                (line      => Natural (Value.Start_Line) - 1,
-                 character => Natural --  FIXME (UTF16 index)!
-                   (Value.Start_Column) - 1),
+           (start  =>
+              (line      => Natural (Value.Start_Line) - 1,
+               character =>
+                 Natural --  FIXME (UTF16 index)!
+                   (Value.Start_Column)
+                 - 1),
             an_end =>
               (line      => Natural (Value.End_Line) - 1,
-               character => Natural --  FIXME (UTF16 index)!
-                 (Value.End_Column) - 1)));
-         --  XXX Code unit offset computation is incorrect here
+               character =>
+                 Natural --  FIXME (UTF16 index)!
+                   (Value.End_Column)
+                 - 1)));
+      --  XXX Code unit offset computation is incorrect here
 
    begin
       return Result;
@@ -624,16 +640,17 @@ package body LSP.Utils is
 
    function To_Range
      (Sloc : GPR2.Source_Reference.Object) return LSP.Structures.A_Range
-   is
-     (if Sloc.Is_Defined and then Sloc.Has_Source_Reference then
-        (start  =>
-           (line      => Natural (Sloc.Line) - 1,
-            character => Natural (Sloc.Column) - 1),
-         an_end =>
-           (line      => Natural (Sloc.Line) - 1,
-            character => Natural  (Sloc.Column) - 1))
-      else
-        (start => (0, 0), an_end => (0, 0)));
+   is (if Sloc.Is_Defined and then Sloc.Has_Source_Reference
+       then
+         (start  =>
+            (line      => Natural (Sloc.Line) - 1,
+             character => Natural (Sloc.Column) - 1),
+          an_end =>
+            (line      => Natural (Sloc.Line) - 1,
+             character => Natural (Sloc.Column) - 1))
+       else
+         (start  => (0, 0),
+          an_end => (0, 0)));
 
    ------------
    -- To_URI --
@@ -641,9 +658,9 @@ package body LSP.Utils is
 
    function To_URI
      (Path : GPR2.Path_Name.Object) return LSP.Structures.DocumentUri
-   is
-     (VSS.Strings.Conversions.To_Virtual_String
-        (URIs.Conversions.From_File (String (Path.Value))) with null record);
+   is (VSS.Strings.Conversions.To_Virtual_String
+         (URIs.Conversions.From_File (String (Path.Value)))
+       with null record);
 
    ------------
    -- To_URI --
@@ -652,20 +669,18 @@ package body LSP.Utils is
    function To_URI
      (Node : Libadalang.Analysis.Ada_Node'Class)
       return LSP.Structures.DocumentUri
-   is
-     (VSS.Strings.Conversions.To_Virtual_String
-        (URIs.Conversions.From_File (Node.Unit.Get_Filename))
-      with null record);
+   is (VSS.Strings.Conversions.To_Virtual_String
+         (URIs.Conversions.From_File (Node.Unit.Get_Filename))
+       with null record);
 
    ------------
    -- To_URI --
    ------------
 
    function To_URI (File : String) return LSP.Structures.DocumentUri
-   is
-     (VSS.Strings.Conversions.To_Virtual_String
-        (URIs.Conversions.From_File (File))
-      with null record);
+   is (VSS.Strings.Conversions.To_Virtual_String
+         (URIs.Conversions.From_File (File))
+       with null record);
 
    ------------------------------------
    -- To_Optional_DiagnosticSeverity --
@@ -673,9 +688,8 @@ package body LSP.Utils is
 
    function To_Optional_DiagnosticSeverity
      (Level : GPR2.Message.Level_Value)
-   return LSP.Structures.DiagnosticSeverity_Optional
-   is
-     (case Level is
+      return LSP.Structures.DiagnosticSeverity_Optional
+   is (case Level is
          when GPR2.Message.Hint      => (True, LSP.Enumerations.Hint),
          when GPR2.Message.Warning   => (True, LSP.Enumerations.Warning),
          when GPR2.Message.Any_Error => (True, LSP.Enumerations.Error),
@@ -696,7 +710,9 @@ package body LSP.Utils is
    begin
       if Formats.Length = 0 then
          --  Client did not advertise any format; use a plain string
-         return (Is_Virtual_String => True, Virtual_String => Text);
+         return
+           (Is_Virtual_String => True,
+            Virtual_String    => Text);
       end if;
 
       --  Our content is plain text, so prefer PlainText when supported
@@ -704,7 +720,9 @@ package body LSP.Utils is
          if Kind = PlainText then
             return
               (Is_Virtual_String => False,
-               MarkupContent     => (kind => PlainText, value => Text));
+               MarkupContent     =>
+                 (kind  => PlainText,
+                  value => Text));
          end if;
       end loop;
 

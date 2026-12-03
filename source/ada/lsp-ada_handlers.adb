@@ -119,10 +119,12 @@ package body LSP.Ada_Handlers is
    subtype AlsReferenceKind_Array is LSP.Structures.AlsReferenceKind_Set;
 
    function Is_Parent return AlsReferenceKind_Array
-   is ([LSP.Enumerations.parent => True, others => False]);
+   is ([LSP.Enumerations.parent => True,
+        others                  => False]);
 
    function Is_Child return AlsReferenceKind_Array
-   is ([LSP.Enumerations.child => True, others => False]);
+   is ([LSP.Enumerations.child => True,
+        others                 => False]);
 
    procedure Clean_Diagnostics
      (Self     : in out Message_Handler'Class;
@@ -137,7 +139,9 @@ package body LSP.Ada_Handlers is
      (Self : in out Message_Handler;
       Name : String);
 
-   procedure Log_Method_Out (Self : in out Message_Handler; Name : String);
+   procedure Log_Method_Out
+     (Self : in out Message_Handler;
+      Name : String);
    --  Save method in/out in a log file
 
    function Resolve_Name
@@ -153,12 +157,12 @@ package body LSP.Ada_Handlers is
    function From_LSP_Range
      (Unit : Libadalang.Analysis.Analysis_Unit;
       Sloc : LSP.Structures.A_Range)
-        return Langkit_Support.Slocs.Source_Location_Range;
+      return Langkit_Support.Slocs.Source_Location_Range;
 
    function To_LSP_Range
      (Unit : Libadalang.Analysis.Analysis_Unit;
       Sloc : Langkit_Support.Slocs.Source_Location_Range)
-        return LSP.Structures.A_Range;
+      return LSP.Structures.A_Range;
 
    function To_LSP_Range
      (Self : in out Message_Handler'Class;
@@ -166,14 +170,12 @@ package body LSP.Ada_Handlers is
       Sloc : Langkit_Support.Slocs.Source_Location_Range)
       return LSP.Structures.A_Range;
 
-   overriding
-   function To_LSP_Range
-     (Self : in out Message_Handler; Node : Libadalang.Analysis.Ada_Node'Class)
-      return LSP.Structures.A_Range
+   overriding function To_LSP_Range
+     (Self : in out Message_Handler;
+      Node : Libadalang.Analysis.Ada_Node'Class) return LSP.Structures.A_Range
    is (Self.To_LSP_Range (Node.Unit, Node.Sloc_Range));
 
-   overriding
-   function Get_Node_At
+   overriding function Get_Node_At
      (Self    : in out Message_Handler;
       Context : LSP.Ada_Contexts.Context;
       Value   : LSP.Structures.TextDocumentPositionParams'Class)
@@ -181,7 +183,8 @@ package body LSP.Ada_Handlers is
    is (LSP.Ada_Handlers.Locations.Get_Node_At (Self, Context, Value));
 
    function Project_Predefined_Units
-     (Self : in out Message_Handler; Context : LSP.Ada_Contexts.Context)
+     (Self    : in out Message_Handler;
+      Context : LSP.Ada_Contexts.Context)
       return Libadalang.Analysis.Analysis_Unit_Array;
 
    ----------------------------------
@@ -199,8 +202,7 @@ package body LSP.Ada_Handlers is
    ---------------------------
 
    function All_Source_Extensions
-     (Self : Message_Handler'Class)
-      return LSP.Ada_File_Sets.Extension_Sets.Set
+     (Self : Message_Handler'Class) return LSP.Ada_File_Sets.Extension_Sets.Set
    is
       Result : LSP.Ada_File_Sets.Extension_Sets.Set;
    begin
@@ -257,8 +259,7 @@ package body LSP.Ada_Handlers is
       Span : constant LSP.File_Source_Locations.File_Source_Location :=
         LSP.File_Source_Locations.To_File_Source_Location (Node);
    begin
-      if not LSP.Utils.Is_Synthetic (Node)
-        and then not Filter.Contains (Span)
+      if not LSP.Utils.Is_Synthetic (Node) and then not Filter.Contains (Span)
       then
          Result.Append
            (Context.To_LSP_Location
@@ -294,9 +295,9 @@ package body LSP.Ada_Handlers is
    -- Contexts_For_File --
    -----------------------
 
-   overriding
-   function Contexts_For_File
-     (Self : Message_Handler; File : GNATCOLL.VFS.Virtual_File)
+   overriding function Contexts_For_File
+     (Self : Message_Handler;
+      File : GNATCOLL.VFS.Virtual_File)
       return LSP.Ada_Context_Sets.Context_Lists.List
    is
       Is_Runtime_File : constant Boolean :=
@@ -337,8 +338,7 @@ package body LSP.Ada_Handlers is
    -- Contexts_For_Position --
    ---------------------------
 
-   overriding
-   function Contexts_For_Position
+   overriding function Contexts_For_Position
      (Self : in out Message_Handler;
       Pos  : LSP.Structures.TextDocumentPositionParams'Class)
       return LSP.Ada_Context_Sets.Context_Lists.List
@@ -386,8 +386,7 @@ package body LSP.Ada_Handlers is
    -- Enqueue_Indexing --
    ----------------------
 
-   overriding
-   procedure Enqueue_Indexing
+   overriding procedure Enqueue_Indexing
      (Self : in out Message_Handler;
       File : GNATCOLL.VFS.Virtual_File)
    is
@@ -408,8 +407,7 @@ package body LSP.Ada_Handlers is
    -- Enqueue_Semantic_Diagnostics --
    -----------------------------------
 
-   overriding
-   procedure Enqueue_Semantic_Diagnostics
+   overriding procedure Enqueue_Semantic_Diagnostics
      (Self     : in out Message_Handler;
       Document : LSP.Ada_Documents.Document_Access := null;
       Ranges   : LSP.Structures.Range_Vector := [])
@@ -436,8 +434,7 @@ package body LSP.Ada_Handlers is
 
       procedure Schedule
         (Doc : LSP.Ada_Documents.Document_Access;
-         R   : LSP.Structures.Range_Vector := [])
-      is
+         R   : LSP.Structures.Range_Vector := []) is
       begin
          LSP.Ada_Semantic_Diagnostics.Schedule_Semantic_Diagnostics_For_Change
            (Server   => Self.Server,
@@ -451,8 +448,7 @@ package body LSP.Ada_Handlers is
       -----------------------
 
       procedure Schedule_All_Open
-        (Except : LSP.Ada_Documents.Document_Access := null)
-      is
+        (Except : LSP.Ada_Documents.Document_Access := null) is
       begin
          for Cursor in Self.Open_Documents.Iterate loop
             declare
@@ -497,10 +493,9 @@ package body LSP.Ada_Handlers is
    ----------
 
    procedure Free (Self : in out Internal_Document_Access) is
-      procedure Unchecked_Free is new
-        Ada.Unchecked_Deallocation
-          (LSP.Ada_Documents.Document,
-           Internal_Document_Access);
+      procedure Unchecked_Free is new Ada.Unchecked_Deallocation
+        (LSP.Ada_Documents.Document,
+         Internal_Document_Access);
    begin
       Self.Cleanup;
       Unchecked_Free (Self);
@@ -513,26 +508,25 @@ package body LSP.Ada_Handlers is
    function From_LSP_Range
      (Unit : Libadalang.Analysis.Analysis_Unit;
       Sloc : LSP.Structures.A_Range)
-        return Langkit_Support.Slocs.Source_Location_Range
+      return Langkit_Support.Slocs.Source_Location_Range
    is
       use type Langkit_Support.Slocs.Column_Number;
 
       Result : Langkit_Support.Slocs.Source_Location_Range :=
         (Start_Line => Positive'Pos (Sloc.start.line + 1),
          End_Line   => Positive'Pos (Sloc.an_end.line + 1),
-         others => 0);
+         others     => 0);
    begin
       declare
          Line : constant VSS.Strings.Virtual_String :=
-           VSS.Strings.To_Virtual_String
-             (Unit.Get_Line (Sloc.start.line + 1));
+           VSS.Strings.To_Virtual_String (Unit.Get_Line (Sloc.start.line + 1));
 
          Cursor : VSS.Strings.Character_Iterators.Character_Iterator :=
            Line.Before_First_Character;
 
       begin
-         while Cursor.Forward and then
-           Natural (Cursor.First_UTF16_Offset) <= Sloc.start.character
+         while Cursor.Forward
+           and then Natural (Cursor.First_UTF16_Offset) <= Sloc.start.character
          loop
             Result.Start_Column := @ + 1;
          end loop;
@@ -541,8 +535,9 @@ package body LSP.Ada_Handlers is
 
             Result.End_Column := Result.Start_Column;
 
-            while Cursor.Forward and then
-              Natural (Cursor.First_UTF16_Offset) <= Sloc.an_end.character
+            while Cursor.Forward
+              and then
+                Natural (Cursor.First_UTF16_Offset) <= Sloc.an_end.character
             loop
                Result.End_Column := @ + 1;
             end loop;
@@ -560,8 +555,9 @@ package body LSP.Ada_Handlers is
            Line.Before_First_Character;
 
       begin
-         while Cursor.Forward and then
-           Natural (Cursor.First_UTF16_Offset) <= Sloc.an_end.character
+         while Cursor.Forward
+           and then
+             Natural (Cursor.First_UTF16_Offset) <= Sloc.an_end.character
          loop
             Result.End_Column := @ + 1;
          end loop;
@@ -574,8 +570,7 @@ package body LSP.Ada_Handlers is
    -- From_LSP_Range --
    --------------------
 
-   overriding
-   function From_LSP_Range
+   overriding function From_LSP_Range
      (Self : in out Message_Handler;
       Unit : Libadalang.Analysis.Analysis_Unit;
       Sloc : LSP.Structures.A_Range)
@@ -602,9 +597,9 @@ package body LSP.Ada_Handlers is
    -- Get_Open_Document --
    -----------------------
 
-   overriding
-   function Get_Open_Document
-     (Self : in out Message_Handler; URI : LSP.Structures.DocumentUri)
+   overriding function Get_Open_Document
+     (Self : in out Message_Handler;
+      URI  : LSP.Structures.DocumentUri)
       return LSP.Ada_Documents.Document_Access
    is
       File : constant GNATCOLL.VFS.Virtual_File := Self.To_File (URI);
@@ -633,7 +628,8 @@ package body LSP.Ada_Handlers is
    -------------------------------
 
    function Get_Open_Document_Version
-     (Self : in out Message_Handler; URI : LSP.Structures.DocumentUri)
+     (Self : in out Message_Handler;
+      URI  : LSP.Structures.DocumentUri)
       return LSP.Structures.OptionalVersionedTextDocumentIdentifier
    is
       use type LSP.Ada_Documents.Document_Access;
@@ -668,13 +664,15 @@ package body LSP.Ada_Handlers is
    -- Imprecise_Resolve_Name --
    ----------------------------
 
-   overriding
-   function Imprecise_Resolve_Name
-     (Self : in out Message_Handler; Name_Node : Libadalang.Analysis.Name)
+   overriding function Imprecise_Resolve_Name
+     (Self      : in out Message_Handler;
+      Name_Node : Libadalang.Analysis.Name)
       return Libadalang.Analysis.Defining_Name
    is
       Trace : constant GNATCOLL.Traces.Trace_Handle :=
-        LSP.GNATCOLL_Tracers.Handle (Self.Tracer.all, Debug => True);
+        LSP.GNATCOLL_Tracers.Handle
+          (Self.Tracer.all,
+           Debug => True);
 
       Ref_Kind : Libadalang.Common.Ref_Result_Kind;
    begin
@@ -683,15 +681,18 @@ package body LSP.Ada_Handlers is
       end if;
 
       return
-        Laltools.Common.Resolve_Name (Name_Node, Trace, Ref_Kind => Ref_Kind);
+        Laltools.Common.Resolve_Name
+          (Name_Node,
+           Trace,
+           Ref_Kind => Ref_Kind);
    end Imprecise_Resolve_Name;
 
    ---------------------------------
    -- Increment_Project_Timestamp --
    ---------------------------------
 
-   overriding
-   procedure Increment_Project_Timestamp (Self : in out Message_Handler) is
+   overriding procedure Increment_Project_Timestamp
+     (Self : in out Message_Handler) is
    begin
       Self.Project_Stamp := Self.Project_Stamp + 1;
    end Increment_Project_Timestamp;
@@ -724,8 +725,8 @@ package body LSP.Ada_Handlers is
    ----------------------
 
    function Is_Open_Document
-     (Self : Message_Handler; File : GNATCOLL.VFS.Virtual_File) return Boolean
-   is
+     (Self : Message_Handler;
+      File : GNATCOLL.VFS.Virtual_File) return Boolean is
    begin
       return Self.Open_Documents.Contains (File);
    end Is_Open_Document;
@@ -815,7 +816,9 @@ package body LSP.Ada_Handlers is
    -- Log_Method_Out --
    --------------------
 
-   procedure Log_Method_Out (Self : in out Message_Handler; Name : String) is
+   procedure Log_Method_Out
+     (Self : in out Message_Handler;
+      Name : String) is
    begin
       Self.Tracer.Trace ("Out Message_Handler " & Name);
    end Log_Method_Out;
@@ -824,8 +827,7 @@ package body LSP.Ada_Handlers is
    -- On_AlsCheckSyntax_Request --
    -------------------------------
 
-   overriding
-   procedure On_AlsCheckSyntax_Request
+   overriding procedure On_AlsCheckSyntax_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.AlsCheckSyntaxParams)
@@ -894,8 +896,7 @@ package body LSP.Ada_Handlers is
    -- On_CodeAction_Request --
    ---------------------------
 
-   overriding
-   procedure On_CodeAction_Request
+   overriding procedure On_CodeAction_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.CodeActionParams)
@@ -1047,7 +1048,8 @@ package body LSP.Ada_Handlers is
 
          begin
             if Is_Change_Parameters_Default_Value_Available
-                 (Unit => Node.Unit, Parameters_Source_Location_Range => Span)
+                 (Unit                             => Node.Unit,
+                  Parameters_Source_Location_Range => Span)
             then
                Change_Parameters_Default_Value_Command.Append_Code_Action
                  (Context         => Context,
@@ -1308,8 +1310,9 @@ package body LSP.Ada_Handlers is
                Generate_Subprogram_Command.Append_Code_Action
                  (Context         => Context,
                   Commands_Vector => Result,
-                  Subp_Start      => Context.To_LSP_Location
-                    (Decl.Unit.Get_Filename, Self.To_LSP_Range (Decl)),
+                  Subp_Start      =>
+                    Context.To_LSP_Location
+                      (Decl.Unit.Get_Filename, Self.To_LSP_Range (Decl)),
                   Subp_Type       => Decl.F_Subp_Spec.F_Subp_Kind);
                Found := True;
             else
@@ -1441,7 +1444,8 @@ package body LSP.Ada_Handlers is
 
          begin
             if Is_Introduce_Parameter_Available
-                 (Unit => Node.Unit, SLOC_Range => Span)
+                 (Unit       => Node.Unit,
+                  SLOC_Range => Span)
             then
                Introduce_Parameter_Command.Append_Code_Action
                  (Context         => Context,
@@ -1498,7 +1502,7 @@ package body LSP.Ada_Handlers is
             while not Done and then not Aux_Node.Is_Null loop
                case Aux_Node.Kind is
                   when Libadalang.Common.Ada_Stmt
-                     | Libadalang.Common.Ada_Basic_Decl       =>
+                     | Libadalang.Common.Ada_Basic_Decl =>
 
                      Done := True;
 
@@ -1509,23 +1513,24 @@ package body LSP.Ada_Handlers is
                         Append_Command (Aux_Node);
                      end if;
 
-                  when Libadalang.Common.Ada_Call_Expr        =>
+                  when Libadalang.Common.Ada_Call_Expr =>
                      declare
                         List : constant Libadalang.Analysis.Ada_Node :=
                           Aux_Node.As_Call_Expr.F_Suffix;
 
                      begin
                         if not List.Is_Null
-                          and then List.Kind
-                                   in Libadalang.Common.Ada_Basic_Assoc_List
-                          and then Has_Assoc_Without_Designator
-                                     (List.As_Basic_Assoc_List)
+                          and then
+                            List.Kind in Libadalang.Common.Ada_Basic_Assoc_List
+                          and then
+                            Has_Assoc_Without_Designator
+                              (List.As_Basic_Assoc_List)
                         then
                            Append_Command (List);
                         end if;
                      end;
 
-                  when others                                 =>
+                  when others =>
                      null;
                end case;
 
@@ -1801,8 +1806,9 @@ package body LSP.Ada_Handlers is
 
             begin
                if Single_Location
-                 and then Is_Add_Parameter_Available
-                            (Node.Unit, Location, Requires_Full_Specification)
+                 and then
+                   Is_Add_Parameter_Available
+                     (Node.Unit, Location, Requires_Full_Specification)
                then
                   Add_Parameter_Commad.Append_Code_Action
                     (Context                     => Context,
@@ -1985,7 +1991,7 @@ package body LSP.Ada_Handlers is
 
                         return True;
 
-                     when Ada_Array_Type_Def_Range     =>
+                     when Ada_Array_Type_Def_Range =>
                         --  If TD is an array type, then it might be an array
                         --  of accesses to subprograms. Therefore, recursively
                         --  call Process_Type_Expr to check the type of the
@@ -2000,16 +2006,16 @@ package body LSP.Ada_Handlers is
                                .F_Component_Type
                                .F_Type_Expr);
 
-                     when others                       =>
+                     when others =>
                         return False;
                   end case;
 
-               when Ada_Anonymous_Type_Range     =>
+               when Ada_Anonymous_Type_Range =>
                   return
                     TE.As_Anonymous_Type.F_Type_Decl.F_Type_Def.Kind
                     in Ada_Access_To_Subp_Def_Range;
 
-               when others                       =>
+               when others =>
                   return False;
 
             end case;
@@ -2038,7 +2044,7 @@ package body LSP.Ada_Handlers is
                when Libadalang.Common.Ada_Call_Expr =>
                   Name := Expr.As_Call_Expr.F_Name;
 
-               when others                          =>
+               when others =>
                   return False;
             end case;
 
@@ -2055,10 +2061,10 @@ package body LSP.Ada_Handlers is
 
             case Decl.Kind is
                when Libadalang.Common.Ada_Base_Subp_Body
-                  | Libadalang.Common.Ada_Basic_Subp_Decl      =>
+                  | Libadalang.Common.Ada_Basic_Subp_Decl =>
                   return True;
 
-               when Libadalang.Common.Ada_Param_Spec_Range     =>
+               when Libadalang.Common.Ada_Param_Spec_Range =>
                   return Process_Type_Expr (Decl.As_Param_Spec.F_Type_Expr);
 
                when Libadalang.Common.Ada_Component_Decl_Range =>
@@ -2066,13 +2072,13 @@ package body LSP.Ada_Handlers is
                     Process_Type_Expr
                       (Decl.As_Component_Decl.F_Component_Def.F_Type_Expr);
 
-               when Libadalang.Common.Ada_Object_Decl_Range    =>
+               when Libadalang.Common.Ada_Object_Decl_Range =>
                   --  This can either be an object which type is an access
                   --  to a subprogram or an array of accesses to
                   --  subprograms.
                   return Process_Type_Expr (Decl.As_Object_Decl.F_Type_Expr);
 
-               when others                                     =>
+               when others =>
                   return False;
             end case;
          end;
@@ -2134,8 +2140,7 @@ package body LSP.Ada_Handlers is
    -- On_Completion_Request --
    ---------------------------
 
-   overriding
-   procedure On_Completion_Request
+   overriding procedure On_Completion_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.CompletionParams)
@@ -2170,10 +2175,10 @@ package body LSP.Ada_Handlers is
                   (Self.Configuration.Use_Completion_Snippets
                    and then Self.Client.Completion_SnippetSupport);
 
-      P6        :
+      P6 :
         aliased LSP.Ada_Handlers.Invisibles.Invisible_Completion_Provider
                   (Self'Access, Context);
-      P7        :
+      P7 :
         aliased LSP.Ada_Completions.Parameters.Parameter_Completion_Provider
                   (Handler => Self'Unchecked_Access,
                    Context => Context,
@@ -2181,9 +2186,8 @@ package body LSP.Ada_Handlers is
                    Compute_Doc_And_Details => Compute_Doc_And_Details,
                    Named_Notation_Threshold =>
                      Self.Configuration.Named_Notation_Threshold);
-      P8        :
-        aliased LSP.Ada_Completions.End_Names.End_Name_Completion_Provider;
-      P9        :
+      P8 : aliased LSP.Ada_Completions.End_Names.End_Name_Completion_Provider;
+      P9 :
         aliased LSP.Ada_Completions.Use_Clauses.Use_Clause_Completion_Provider;
 
       PA :
@@ -2193,13 +2197,11 @@ package body LSP.Ada_Handlers is
                   .Record_Repr_Completion_Provider;
 
       PB :
-        aliased LSP
-                  .Ada_Completions
-                  .Aggregates
-                  .Aggregate_Completion_Provider
-                    (Handler      => Self'Unchecked_Access,
-                     Use_Snippets => Self.Configuration.Use_Completion_Snippets
-                       and then Self.Client.Completion_SnippetSupport);
+        aliased LSP.Ada_Completions.Aggregates.Aggregate_Completion_Provider
+                  (Handler => Self'Unchecked_Access,
+                   Use_Snippets =>
+                     Self.Configuration.Use_Completion_Snippets
+                     and then Self.Client.Completion_SnippetSupport);
 
       Providers : constant LSP.Ada_Completions.Completion_Provider_List :=
         [P1'Unchecked_Access,
@@ -2260,20 +2262,19 @@ package body LSP.Ada_Handlers is
    -- On_Completion_Resolve_Request --
    -----------------------------------
 
-   overriding
-   procedure On_Completion_Resolve_Request
+   overriding procedure On_Completion_Resolve_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.CompletionItem)
    is
       use VSS.Strings;
 
-      Context  : LSP.Ada_Context_Sets.Context_Access;
-      Node : Libadalang.Analysis.Ada_Node;
+      Context    : LSP.Ada_Context_Sets.Context_Access;
+      Node       : Libadalang.Analysis.Ada_Node;
       Definition : Libadalang.Analysis.Defining_Name;
-      C        : LSP.Structures.JSON_Event_Vectors.Cursor;
-      Location : LSP.Structures.Location;
-      Response : LSP.Structures.CompletionItem := Value;
+      C          : LSP.Structures.JSON_Event_Vectors.Cursor;
+      Location   : LSP.Structures.Location;
+      Response   : LSP.Structures.CompletionItem := Value;
 
    begin
       --  Return immediately if we don't have data that allows us to compute
@@ -2350,8 +2351,7 @@ package body LSP.Ada_Handlers is
               (Is_Set => True,
                Value  =>
                  LSP.Utils.To_Documentation
-                   (Loc_Text,
-                    Self.Client.Completion_Doc_Kind));
+                   (Loc_Text, Self.Client.Completion_Doc_Kind));
          end;
       end if;
 
@@ -2362,8 +2362,7 @@ package body LSP.Ada_Handlers is
    -- On_DidChangeWatchedFiles_Notification --
    -------------------------------------------
 
-   overriding
-   procedure On_DidChangeWatchedFiles_Notification
+   overriding procedure On_DidChangeWatchedFiles_Notification
      (Self  : in out Message_Handler;
       Value : LSP.Structures.DidChangeWatchedFilesParams)
    is
@@ -2492,8 +2491,7 @@ package body LSP.Ada_Handlers is
    -- On_DidChangeWorkspaceFolders_Notification --
    -----------------------------------------------
 
-   overriding
-   procedure On_DidChangeWorkspaceFolders_Notification
+   overriding procedure On_DidChangeWorkspaceFolders_Notification
      (Self  : in out Message_Handler;
       Value : LSP.Structures.DidChangeWorkspaceFoldersParams)
    is
@@ -2592,8 +2590,7 @@ package body LSP.Ada_Handlers is
    -- On_DidClose_Notification --
    ------------------------------
 
-   overriding
-   procedure On_DidClose_Notification
+   overriding procedure On_DidClose_Notification
      (Self  : in out Message_Handler;
       Value : LSP.Structures.DidCloseTextDocumentParams)
    is
@@ -2631,10 +2628,9 @@ package body LSP.Ada_Handlers is
    -- On_DidCreateFiles_Notification --
    ------------------------------------
 
-   overriding
-   procedure On_DidCreateFiles_Notification
-     (Self : in out Message_Handler; Value : LSP.Structures.CreateFilesParams)
-   is
+   overriding procedure On_DidCreateFiles_Notification
+     (Self  : in out Message_Handler;
+      Value : LSP.Structures.CreateFilesParams) is
    begin
       Self.Log_Method_In ("On_DidCreateFiles_Notification");
 
@@ -2649,10 +2645,9 @@ package body LSP.Ada_Handlers is
    -- On_DidDeleteFiles_Notification --
    ------------------------------------
 
-   overriding
-   procedure On_DidDeleteFiles_Notification
-     (Self : in out Message_Handler; Value : LSP.Structures.DeleteFilesParams)
-   is
+   overriding procedure On_DidDeleteFiles_Notification
+     (Self  : in out Message_Handler;
+      Value : LSP.Structures.DeleteFilesParams) is
    begin
       Self.Log_Method_In ("On_DidDeleteFiles_Notification");
 
@@ -2667,8 +2662,7 @@ package body LSP.Ada_Handlers is
    -- On_DidOpen_Notification --
    -----------------------------
 
-   overriding
-   procedure On_DidOpen_Notification
+   overriding procedure On_DidOpen_Notification
      (Self  : in out Message_Handler;
       Value : LSP.Structures.DidOpenTextDocumentParams)
    is
@@ -2732,10 +2726,9 @@ package body LSP.Ada_Handlers is
    -- On_DidRenameFiles_Notification --
    ------------------------------------
 
-   overriding
-   procedure On_DidRenameFiles_Notification
-     (Self : in out Message_Handler; Value : LSP.Structures.RenameFilesParams)
-   is
+   overriding procedure On_DidRenameFiles_Notification
+     (Self  : in out Message_Handler;
+      Value : LSP.Structures.RenameFilesParams) is
    begin
       Self.Log_Method_In ("On_DidRenameFiles_Notification");
 
@@ -2750,8 +2743,7 @@ package body LSP.Ada_Handlers is
    -- On_DocumentHighlight_Request --
    ----------------------------------
 
-   overriding
-   procedure On_DocumentHighlight_Request
+   overriding procedure On_DocumentHighlight_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.DocumentHighlightParams)
@@ -2852,8 +2844,8 @@ package body LSP.Ada_Handlers is
 
          --  ... add it manually, but only if it belongs to the open document.
 
-         if File = GNATCOLL.VFS.Create_From_UTF8
-           (Defining_Name.Unit.Get_Filename)
+         if File
+           = GNATCOLL.VFS.Create_From_UTF8 (Defining_Name.Unit.Get_Filename)
          then
             Append_Location
               (Document => Document,
@@ -2875,10 +2867,14 @@ package body LSP.Ada_Handlers is
 
       begin
          if Id.P_Is_Write_Reference then
-            return (Is_Set => True, Value => LSP.Enumerations.Write);
+            return
+              (Is_Set => True,
+               Value  => LSP.Enumerations.Write);
 
          else
-            return (Is_Set => True, Value => LSP.Enumerations.Read);
+            return
+              (Is_Set => True,
+               Value  => LSP.Enumerations.Read);
          end if;
       end Get_Highlight_Kind;
 
@@ -2891,8 +2887,8 @@ package body LSP.Ada_Handlers is
    -- On_Exits_Notification --
    ---------------------------
 
-   overriding
-   procedure On_Exits_Notification (Self : in out Message_Handler) is
+   overriding procedure On_Exits_Notification (Self : in out Message_Handler)
+   is
    begin
       LSP.Servers.Server'Class (Self.Sender.all).Stop;
    end On_Exits_Notification;
@@ -2901,8 +2897,7 @@ package body LSP.Ada_Handlers is
    -- On_Formatting_Request --
    ---------------------------
 
-   overriding
-   procedure On_Formatting_Request
+   overriding procedure On_Formatting_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.DocumentFormattingParams)
@@ -2938,15 +2933,16 @@ package body LSP.Ada_Handlers is
    -- On_Implementation_Request --
    -------------------------------
 
-   overriding
-   procedure On_Implementation_Request
+   overriding procedure On_Implementation_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.ImplementationParams)
    is
 
       Trace : constant GNATCOLL.Traces.Trace_Handle :=
-        LSP.GNATCOLL_Tracers.Handle (Self.Tracer.all, Debug => True);
+        LSP.GNATCOLL_Tracers.Handle
+          (Self.Tracer.all,
+           Debug => True);
 
       Response : LSP.Structures.Definition_Result (LSP.Structures.Variant_1);
 
@@ -2966,8 +2962,7 @@ package body LSP.Ada_Handlers is
       -- Resolve_In_Context --
       ------------------------
 
-      procedure Resolve_In_Context
-        (Context : in out LSP.Ada_Contexts.Context)
+      procedure Resolve_In_Context (Context : in out LSP.Ada_Contexts.Context)
       is
 
          use all type LSP
@@ -2977,7 +2972,8 @@ package body LSP.Ada_Handlers is
          use Libadalang.Common;
 
          Name_Node : constant Libadalang.Analysis.Name :=
-           Laltools.Common.Get_Node_As_Name (Self.Get_Node_At (Context, Value));
+           Laltools.Common.Get_Node_As_Name
+             (Self.Get_Node_At (Context, Value));
 
          procedure Update_Response
            (Bodies : Laltools.Common.Bodies_List.List;
@@ -3032,11 +3028,11 @@ package body LSP.Ada_Handlers is
          --  Display overriding/overridden subprograms depending on the
          --  displayMethodAncestryOnNavigation flag.
          if Display_Method_Policy in Definition_Only | Always
-           or else (Display_Method_Policy = Usage_And_Abstract_Only
-                    and then Decl.Kind in Ada_Abstract_Subp_Decl_Range)
+           or else
+             (Display_Method_Policy = Usage_And_Abstract_Only
+              and then Decl.Kind in Ada_Abstract_Subp_Decl_Range)
          then
-            for Subp of
-              Context.Find_All_Base_Declarations (Decl, Imprecise)
+            for Subp of Context.Find_All_Base_Declarations (Decl, Imprecise)
             loop
                Update_Response
                  (Laltools.Common.List_Bodies_Of
@@ -3077,8 +3073,7 @@ package body LSP.Ada_Handlers is
    -- On_IncomingCalls_Request --
    ------------------------------
 
-   overriding
-   procedure On_IncomingCalls_Request
+   overriding procedure On_IncomingCalls_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.CallHierarchyIncomingCallsParams)
@@ -3136,16 +3131,14 @@ package body LSP.Ada_Handlers is
    -- On_Initialize_Request --
    ---------------------------
 
-   overriding
-   procedure On_Initialize_Request
+   overriding procedure On_Initialize_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.InitializeParams)
    is
-      procedure Free is new
-        Ada.Unchecked_Deallocation
-          (LSP.File_Monitors.File_Monitor'Class,
-           LSP.File_Monitors.File_Monitor_Access);
+      procedure Free is new Ada.Unchecked_Deallocation
+        (LSP.File_Monitors.File_Monitor'Class,
+         LSP.File_Monitors.File_Monitor_Access);
 
       Response        : LSP.Structures.InitializeResult;
       Log_Info        : LSP.Structures.LogMessageParams;
@@ -3156,7 +3149,9 @@ package body LSP.Ada_Handlers is
          Self.Sender.On_ProgressBegin_Work_Done
            (Value.workDoneToken.Value,
             (title       => "Initializing Ada Language Server",
-             cancellable => (Is_Set => True, Value => False),
+             cancellable =>
+               (Is_Set => True,
+                Value  => False),
              message     => VSS.Strings.Empty_Virtual_String,
              percentage  => (Is_Set => False)));
       end if;
@@ -3245,10 +3240,9 @@ package body LSP.Ada_Handlers is
    -- On_Initialized_Notification --
    ---------------------------------
 
-   overriding
-   procedure On_Initialized_Notification
-     (Self : in out Message_Handler; Value : LSP.Structures.InitializedParams)
-   is
+   overriding procedure On_Initialized_Notification
+     (Self  : in out Message_Handler;
+      Value : LSP.Structures.InitializedParams) is
    begin
       --  The client is notifying us that it has initialized. It is good at
       --  this stage to load a project so that subsequent requests, e.g.
@@ -3279,8 +3273,7 @@ package body LSP.Ada_Handlers is
    -- On_OutgoingCalls_Request --
    ------------------------------
 
-   overriding
-   procedure On_OutgoingCalls_Request
+   overriding procedure On_OutgoingCalls_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.CallHierarchyOutgoingCallsParams)
@@ -3338,8 +3331,7 @@ package body LSP.Ada_Handlers is
    -- On_PrepareCallHierarchy_Request --
    -------------------------------------
 
-   overriding
-   procedure On_PrepareCallHierarchy_Request
+   overriding procedure On_PrepareCallHierarchy_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.CallHierarchyPrepareParams)
@@ -3377,14 +3369,14 @@ package body LSP.Ada_Handlers is
                URI : constant LSP.Structures.DocumentUri :=
                  LSP.Utils.To_URI
                    (if Node.First_Child.Kind
-                    in Libadalang.Common.Ada_Dotted_Name_Range
+                       in Libadalang.Common.Ada_Dotted_Name_Range
                     then Node.First_Child.As_Dotted_Name.F_Suffix
                     else Node);
 
                A_Range : constant LSP.Structures.A_Range :=
                  Self.To_LSP_Range
                    (if Node.First_Child.Kind
-                    in Libadalang.Common.Ada_Dotted_Name_Range
+                       in Libadalang.Common.Ada_Dotted_Name_Range
                     then Node.First_Child.As_Dotted_Name.F_Suffix
                     else Node);
 
@@ -3411,8 +3403,7 @@ package body LSP.Ada_Handlers is
    -- On_PrepareRename_Request --
    ------------------------------
 
-   overriding
-   procedure On_PrepareRename_Request
+   overriding procedure On_PrepareRename_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.PrepareRenameParams)
@@ -3461,8 +3452,7 @@ package body LSP.Ada_Handlers is
    -- On_Rename_Request --
    -----------------------
 
-   overriding
-   procedure On_Rename_Request
+   overriding procedure On_Rename_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.RenameParams)
@@ -3470,7 +3460,8 @@ package body LSP.Ada_Handlers is
       Response : LSP.Structures.WorkspaceEdit_Or_Null (Is_Null => False);
 
       Position : constant LSP.Structures.TextDocumentPositionParams :=
-        (textDocument => Value.textDocument, position => Value.position);
+        (textDocument => Value.textDocument,
+         position     => Value.position);
 
       Filter : LSP.Ada_Handlers.Renaming.Edit_Sets.Set;
       --  When iterating over all contexts (and therefore all projects), it's
@@ -3524,12 +3515,12 @@ package body LSP.Ada_Handlers is
                            Diagnostic.relatedInformation.Append
                              (LSP.Structures.DiagnosticRelatedInformation'
                                 (location =>
-                                  C.To_LSP_Location
-                                    (Problem.Filename,
-                                     Self.To_LSP_Range
-                                      (C.all,
-                                       Problem.Filename,
-                                       Problem.Location)),
+                                   C.To_LSP_Location
+                                     (Problem.Filename,
+                                      Self.To_LSP_Range
+                                        (C.all,
+                                         Problem.Filename,
+                                         Problem.Location)),
                                  message  =>
                                    VSS.Strings.Conversions.To_Virtual_String
                                      (Problem.Info)));
@@ -3557,7 +3548,9 @@ package body LSP.Ada_Handlers is
          Self.Sender.On_Rename_Response (Id, Response);
       else
          Self.Sender.On_Error_Response
-           (Id, (code => LSP.Constants.RequestFailed, message => <>));
+           (Id,
+            (code    => LSP.Constants.RequestFailed,
+             message => <>));
       end if;
    end On_Rename_Request;
 
@@ -3565,8 +3558,7 @@ package body LSP.Ada_Handlers is
    -- On_Server_Notification --
    ----------------------------
 
-   overriding
-   procedure On_Server_Notification
+   overriding procedure On_Server_Notification
      (Self  : in out Message_Handler;
       Value : LSP.Server_Notifications.Server_Notification'Class) is
    begin
@@ -3626,8 +3618,7 @@ package body LSP.Ada_Handlers is
    -- On_Server_Request --
    -----------------------
 
-   overriding
-   procedure On_Server_Request
+   overriding procedure On_Server_Request
      (Self  : in out Message_Handler;
       Value : LSP.Server_Requests.Server_Request'Class)
    is
@@ -3699,7 +3690,8 @@ package body LSP.Ada_Handlers is
             --  Send an error response to the client.
             Self.Sender.On_Error_Response
               (Value.Id,
-               (code => LSP.Enumerations.InternalError, message => Message));
+               (code    => LSP.Enumerations.InternalError,
+                message => Message));
 
          end;
 
@@ -3716,8 +3708,7 @@ package body LSP.Ada_Handlers is
    -- On_Shutdown_Request --
    -------------------------
 
-   overriding
-   procedure On_Shutdown_Request
+   overriding procedure On_Shutdown_Request
      (Self : in out Message_Handler;
       Id   : LSP.Structures.Integer_Or_Virtual_String)
    is
@@ -3732,8 +3723,7 @@ package body LSP.Ada_Handlers is
    -- On_SignatureHelp_Request --
    ------------------------------
 
-   overriding
-   procedure On_SignatureHelp_Request
+   overriding procedure On_SignatureHelp_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.SignatureHelpParams)
@@ -3807,12 +3797,14 @@ package body LSP.Ada_Handlers is
 
             if Token /= No_Token
               and then Position.character > 0
-              and then (Token.Data.Is_Trivia
-                        or else Token.Data.Kind = Ada_Comma)
+              and then
+                (Token.Data.Is_Trivia or else Token.Data.Kind = Ada_Comma)
             then
                declare
                   Prev_Token : constant Token_Reference :=
-                    Libadalang.Common.Previous (Token, Exclude_Trivia => True);
+                    Libadalang.Common.Previous
+                      (Token,
+                       Exclude_Trivia => True);
                begin
                   Token :=
                     (if Prev_Token /= No_Token then Prev_Token else Token);
@@ -3858,8 +3850,7 @@ package body LSP.Ada_Handlers is
    -- On_Symbol_Request --
    -----------------------
 
-   overriding
-   procedure On_Symbol_Request
+   overriding procedure On_Symbol_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.WorkspaceSymbolParams)
@@ -3919,7 +3910,8 @@ package body LSP.Ada_Handlers is
          Names.Clear;
 
          Self.Sender.On_Symbol_Partial_Result
-           (Token => Value.partialResultToken.Value, Value => P);
+           (Token => Value.partialResultToken.Value,
+            Value => P);
 
          Partial_Response_Sended := True;
       end Send_Partial_Response;
@@ -3988,8 +3980,7 @@ package body LSP.Ada_Handlers is
    -- On_TypeDefinition_Request --
    -------------------------------
 
-   overriding
-   procedure On_TypeDefinition_Request
+   overriding procedure On_TypeDefinition_Request
      (Self  : in out Message_Handler;
       Id    : LSP.Structures.Integer_Or_Virtual_String;
       Value : LSP.Structures.TypeDefinitionParams)
@@ -4007,11 +3998,11 @@ package body LSP.Ada_Handlers is
       -- Resolve_In_Context --
       ------------------------
 
-      procedure Resolve_In_Context
-        (Context : in out LSP.Ada_Contexts.Context)
+      procedure Resolve_In_Context (Context : in out LSP.Ada_Contexts.Context)
       is
          Name_Node : constant Libadalang.Analysis.Name :=
-           Laltools.Common.Get_Node_As_Name (Self.Get_Node_At (Context, Value));
+           Laltools.Common.Get_Node_As_Name
+             (Self.Get_Node_At (Context, Value));
 
          Definition : Libadalang.Analysis.Defining_Name;
          Type_Decl  : Libadalang.Analysis.Base_Type_Decl;
@@ -4073,7 +4064,8 @@ package body LSP.Ada_Handlers is
    ------------------------------
 
    function Project_Predefined_Units
-     (Self : in out Message_Handler; Context : LSP.Ada_Contexts.Context)
+     (Self    : in out Message_Handler;
+      Context : LSP.Ada_Contexts.Context)
       return Libadalang.Analysis.Analysis_Unit_Array
    is
       use Libadalang.Analysis;
@@ -4096,8 +4088,7 @@ package body LSP.Ada_Handlers is
    -- Publish_Diagnostics --
    -------------------------
 
-   overriding
-   procedure Publish_Diagnostics
+   overriding procedure Publish_Diagnostics
      (Self              : in out Message_Handler;
       Document          : not null LSP.Ada_Documents.Document_Access;
       Other_Diagnostics : LSP.Structures.Diagnostic_Vector :=
@@ -4125,7 +4116,8 @@ package body LSP.Ada_Handlers is
    -------------------------
 
    procedure Publish_Diagnostics
-     (Self : in out Message_Handler; Force : Boolean := False)
+     (Self  : in out Message_Handler;
+      Force : Boolean := False)
    is
       use GNATCOLL.VFS;
 
@@ -4156,7 +4148,8 @@ package body LSP.Ada_Handlers is
          --  diagnostics on their target file, if any
          for Source of Self.Workspace_Diagnostic_Sources loop
             Source.Get_Diagnostics
-              (Diagnostics => Diag.diagnostics, Target_File => Target_File);
+              (Diagnostics => Diag.diagnostics,
+               Target_File => Target_File);
 
             --  We have some diagnostics: publish them
             if not Diag.diagnostics.Is_Empty then
@@ -4179,8 +4172,7 @@ package body LSP.Ada_Handlers is
    -- Refresh_Diagnostics --
    -------------------------
 
-   overriding
-   procedure Refresh_Diagnostics (Self : in out Message_Handler) is
+   overriding procedure Refresh_Diagnostics (Self : in out Message_Handler) is
    begin
       --  Refresh diagnostics for all open documents
       for Document of Self.Open_Documents loop
@@ -4201,8 +4193,7 @@ package body LSP.Ada_Handlers is
    -- Reload_Project --
    --------------------
 
-   overriding
-   procedure Reload_Project (Self : in out Message_Handler) is
+   overriding procedure Reload_Project (Self : in out Message_Handler) is
    begin
       LSP.Ada_Handlers.Project_Loading.Reload_Project (Self);
    end Reload_Project;
@@ -4221,11 +4212,11 @@ package body LSP.Ada_Handlers is
       Definition  : Libadalang.Analysis.Defining_Name;
       Result_Kind : Libadalang.Common.Ref_Result_Kind;
       Trace       : constant GNATCOLL.Traces.Trace_Handle :=
-        LSP.GNATCOLL_Tracers.Handle (Self.Tracer.all, Debug => True);
+        LSP.GNATCOLL_Tracers.Handle
+          (Self.Tracer.all,
+           Debug => True);
       Id_Image    : constant String :=
-        (if Id.Is_Integer
-         then Id.Integer'Image
-         else "<string>");
+        (if Id.Is_Integer then Id.Integer'Image else "<string>");
    begin
       Imprecise := False;
 
@@ -4330,8 +4321,7 @@ package body LSP.Ada_Handlers is
    -- Send_Messages --
    -------------------
 
-   overriding
-   procedure Send_Messages
+   overriding procedure Send_Messages
      (Self     : Message_Handler;
       Show     : Boolean;
       Messages : VSS.String_Vectors.Virtual_String_Vector;
@@ -4362,8 +4352,7 @@ package body LSP.Ada_Handlers is
    -- Set_Configuration --
    -----------------------
 
-   overriding
-   procedure Set_Configuration
+   overriding procedure Set_Configuration
      (Self  : in out Message_Handler;
       Value : LSP.Ada_Configurations.Configuration'Class) is
    begin
@@ -4412,8 +4401,9 @@ package body LSP.Ada_Handlers is
          return Doc.To_A_Range (Sloc);
 
       else
-         return To_LSP_Range
-           (Context.Get_AU (GNATCOLL.VFS.Create_From_UTF8 (File)), Sloc);
+         return
+           To_LSP_Range
+             (Context.Get_AU (GNATCOLL.VFS.Create_From_UTF8 (File)), Sloc);
       end if;
    end To_LSP_Range;
 
@@ -4436,7 +4426,8 @@ package body LSP.Ada_Handlers is
         Self.Get_Open_Document (URI);
    begin
       return
-        (if Doc /= null then Doc.To_A_Range (Sloc)
+        (if Doc /= null
+         then Doc.To_A_Range (Sloc)
          else To_LSP_Range (Unit, Sloc));
    end To_LSP_Range;
 
@@ -4444,14 +4435,13 @@ package body LSP.Ada_Handlers is
    -- To_LSP_Range --
    ------------------
 
-   overriding
-   function To_LSP_Range
+   overriding function To_LSP_Range
      (Self  : in out Message_Handler;
       Unit  : Libadalang.Analysis.Analysis_Unit;
       Token : Libadalang.Common.Token_Reference) return LSP.Structures.A_Range
    is (Self.To_LSP_Range
-        (Unit,
-         Libadalang.Common.Sloc_Range (Libadalang.Common.Data (Token))));
+         (Unit,
+          Libadalang.Common.Sloc_Range (Libadalang.Common.Data (Token))));
 
    ------------------
    -- To_LSP_Range --
@@ -4460,18 +4450,20 @@ package body LSP.Ada_Handlers is
    function To_LSP_Range
      (Unit : Libadalang.Analysis.Analysis_Unit;
       Sloc : Langkit_Support.Slocs.Source_Location_Range)
-        return LSP.Structures.A_Range
+      return LSP.Structures.A_Range
    is
       Result : LSP.Structures.A_Range :=
-        (start  => (line      => Positive (Sloc.Start_Line) - 1,
-                    character => 0),
-         an_end => (line      => Positive (Sloc.End_Line) - 1,
-                    character => 0));
+        (start  =>
+           (line      => Positive (Sloc.Start_Line) - 1,
+            character => 0),
+         an_end =>
+           (line      => Positive (Sloc.End_Line) - 1,
+            character => 0));
    begin
       declare
          use type Langkit_Support.Slocs.Column_Number;
 
-         Line   : constant VSS.Strings.Virtual_String :=
+         Line : constant VSS.Strings.Virtual_String :=
            VSS.Strings.To_Virtual_String
              (Unit.Get_Line (Positive (Sloc.Start_Line)));
 
@@ -4490,8 +4482,7 @@ package body LSP.Ada_Handlers is
                exit when not Cursor.Forward;
             end loop;
 
-            Result.an_end.character :=
-              Natural (Cursor.First_UTF16_Offset);
+            Result.an_end.character := Natural (Cursor.First_UTF16_Offset);
 
             return Result;
          end if;
@@ -4541,10 +4532,13 @@ package body LSP.Ada_Handlers is
              VSS.Strings.Conversions.To_Virtual_String (E.Text)));
 
       function To_VersionedTextDocId
-        (Filepath : Unbounded_String; Version : Integer := 0)
+        (Filepath : Unbounded_String;
+         Version  : Integer := 0)
          return OptionalVersionedTextDocumentIdentifier
       is ((uri     => Self.To_URI (To_String (Filepath)),
-           version => (Is_Null => False, Value => Version)));
+           version =>
+             (Is_Null => False,
+              Value   => Version)));
       --  Create a URI and initialise a version number
    begin
       return WE : LSP.Structures.WorkspaceEdit do
@@ -4596,7 +4590,8 @@ package body LSP.Ada_Handlers is
                   begin
                      Annotated_Edits.Append
                        (TextEdit_Or_AnnotatedTextEdit'
-                          (Is_TextEdit => True, TextEdit => Content));
+                          (Is_TextEdit => True,
+                           TextEdit    => Content));
                      --  As we just created file,
                      --  bump version number when editing it
                      WE.documentChanges.Append
@@ -4718,8 +4713,7 @@ package body LSP.Ada_Handlers is
    -- Trace_Exception --
    ---------------------
 
-   overriding
-   procedure Trace_Exception
+   overriding procedure Trace_Exception
      (Self    : Message_Handler;
       Error   : Ada.Exceptions.Exception_Occurrence;
       Message : VSS.Strings.Virtual_String := VSS.Strings.Empty_Virtual_String)
@@ -4732,8 +4726,7 @@ package body LSP.Ada_Handlers is
    -- Get_Trace_Handle --
    ----------------------
 
-   overriding
-   function Get_Trace_Handle
+   overriding function Get_Trace_Handle
      (Self  : Message_Handler;
       Debug : Boolean := False) return GNATCOLL.Traces.Trace_Handle
    is (LSP.GNATCOLL_Tracers.Handle (Self.Tracer.all, Debug));
