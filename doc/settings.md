@@ -100,6 +100,7 @@ Settings taken into account only from the Ada & SPARK VS Code extension:
 * [projectView.mode](#projectviewmode)
 * [projectView.sortOrder](#projectviewsortorder)
 * [projectView.flatMode](#projectviewflatmode)
+* [projectView.hierarchicalDirectories](#projectviewhierarchicaldirectories)
 * [projectView.showObjectDirectories](#projectviewshowobjectdirectories)
 * [projectView.showRuntimeFiles](#projectviewshowruntimefiles)
 * [externalAnnotations.showInEditor](#externalannotationsshowineditor)
@@ -220,6 +221,13 @@ This is a VS Code-only setting.
 
 Controls whether the Project view in VS Code displays projects in a flat list
 rather than as a hierarchy. This is a VS Code-only setting.
+
+### projectView.hierarchicalDirectories
+
+When enabled, the Files layout nests each source directory under its nearest
+ancestor that is also a source directory in the same project. By default,
+source directories are listed side by side. This VS Code-only setting is
+independent of Flat Mode.
 
 ### projectView.showObjectDirectories
 

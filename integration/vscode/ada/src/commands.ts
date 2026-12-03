@@ -1764,7 +1764,7 @@ function showProjectViewOptions() {
     }
 
     interface SettingItem extends vscode.QuickPickItem {
-        key: 'flatMode' | 'showObjectDirs' | 'showRuntimeFiles';
+        key: 'flatMode' | 'hierarchicalDirectories' | 'showObjectDirs' | 'showRuntimeFiles';
     }
 
     const items: SettingItem[] = [
@@ -1772,6 +1772,11 @@ function showProjectViewOptions() {
             label: 'Flat Mode',
             description: 'Show all projects as a flat list instead of a hierarchy',
             key: 'flatMode',
+        },
+        {
+            label: 'Hierarchical Directories',
+            description: 'Nest source directories within each project',
+            key: 'hierarchicalDirectories',
         },
         {
             label: 'Show Object Directories',
@@ -1796,31 +1801,25 @@ function showProjectViewOptions() {
             : items;
     qp.selectedItems = qp.items.filter((item) => provider[item.key]);
 
+    let previousSelection = qp.selectedItems;
     qp.onDidChangeSelection((selected) => {
-        const flatMode =
-            provider.mode === ProjectViewMode.UNIT_HIERARCHY
-                ? provider.flatMode
-                : selected.some((i) => i.key === 'flatMode');
-        const showObjectDirs =
-            provider.mode === ProjectViewMode.UNIT_HIERARCHY
-                ? provider.showObjectDirs
-                : selected.some((i) => i.key === 'showObjectDirs');
-        const showRuntimeFiles = selected.some((i) => i.key === 'showRuntimeFiles');
-        provider.setViewSettings(flatMode, showObjectDirs, showRuntimeFiles);
-
-        // Persist the new values to VS Code settings so they survive restarts
         const config = vscode.workspace.getConfiguration('ada');
-        void config.update('projectView.flatMode', flatMode, vscode.ConfigurationTarget.Global);
-        void config.update(
-            'projectView.showObjectDirectories',
-            showObjectDirs,
-            vscode.ConfigurationTarget.Global,
-        );
-        void config.update(
-            'projectView.showRuntimeFiles',
-            showRuntimeFiles,
-            vscode.ConfigurationTarget.Global,
-        );
+        for (const item of qp.items) {
+            const enabled = selected.includes(item);
+            if (previousSelection.includes(item) === enabled) continue;
+            const key =
+                'projectView.' +
+                (item.key === 'showObjectDirs' ? 'showObjectDirectories' : item.key);
+            // The configuration listener refreshes the tree with the effective settings.
+            void config.update(
+                key,
+                enabled,
+                config.inspect(key)?.workspaceValue !== undefined
+                    ? vscode.ConfigurationTarget.Workspace
+                    : vscode.ConfigurationTarget.Global,
+            );
+        }
+        previousSelection = selected;
     });
 
     qp.onDidHide(() => qp.dispose());

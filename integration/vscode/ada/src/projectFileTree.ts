@@ -30,6 +30,12 @@ import {
     createSourceDirectoryItem,
 } from './projectViewTree';
 
+interface SourceDirectory {
+    item: ProjectViewItem;
+    parent?: SourceDirectory;
+    children: SourceDirectory[];
+}
+
 /**
  * Builds the project and file layout for the Project View
  */
@@ -38,6 +44,8 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
     private projectViewInfo: ProjectViewInformation | undefined;
     private filterString: string = '';
     private sortOrder = ProjectViewSortOrder.NAME_ASCENDING;
+    private hierarchicalDirectories = false;
+    private readonly directoriesByProject = new Map<string, Map<string, SourceDirectory>>();
 
     /** When true, all projects are shown as a flat list instead of a hierarchy */
     public flatMode: boolean = false;
@@ -57,17 +65,65 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
      */
     setProjectViewInfo(info: ProjectViewInformation | undefined): void {
         this.projectViewInfo = info;
+        this.directoriesByProject.clear();
+    }
+
+    /**
+     * Cache this project's source directories by normalized path, including empty ones.
+     * In hierarchical mode, link each directory to its nearest source directory ancestor.
+     */
+    private getDirectories(entry: ProjectEntry): Map<string, SourceDirectory> {
+        const cached = this.directoriesByProject.get(entry.project.id);
+        if (cached) return cached;
+
+        const directories = new Map<string, SourceDirectory>();
+        for (const [dir, sources] of buildSourcesByDir(
+            entry.sources,
+            entry.project.source_directories,
+        )) {
+            directories.set(dir, {
+                item: createSourceDirectoryItem(dir, sources, entry.project.id),
+                children: [],
+            });
+        }
+
+        if (this.hierarchicalDirectories) {
+            for (const [dir, node] of directories) {
+                // Skip folders that aren't source directories in this project.
+                let current = dir;
+                let ancestor = path.dirname(current);
+                while (ancestor !== current) {
+                    const parent = directories.get(ancestor);
+                    if (parent) {
+                        node.parent = parent;
+                        parent.children.push(node);
+                        break;
+                    }
+                    current = ancestor;
+                    ancestor = path.dirname(current);
+                }
+                const base = node.parent?.item.uri.fsPath ?? entry.project.directory;
+                if (base) node.item.label = path.relative(base, dir) || '.';
+            }
+        }
+        this.directoriesByProject.set(entry.project.id, directories);
+        return directories;
+    }
+
+    /** Look up a directory in its owning project, which may be the runtime project. */
+    private findDirectory(projectId: string | undefined, dir: string): SourceDirectory | undefined {
+        if (!this.projectViewInfo || !projectId) return undefined;
+        const entry =
+            this.projectViewInfo.projects.get(projectId) ?? this.projectViewInfo.runtime_project;
+        return entry?.project.id === projectId
+            ? this.getDirectories(entry).get(normalizeFsPath(dir))
+            : undefined;
     }
 
     /**
      * Returns the parent of a given ProjectViewItem, or `undefined` if the
      * item is a root-level item. Required by VS Code for `TreeView.reveal()`
      * to work.
-     *
-     * Items are not cached — `getChildren()` recreates them on every call.
-     * VS Code matches items by their `id` (from `getUniqueID()`), so the items
-     * returned here just need to carry the right IDs, not be the same object
-     * instances as those already in the tree.
      *
      * We cannot delegate to `getChildren(undefined)` here: in hierarchical mode
      * that only returns the single root project, so any source file whose owning
@@ -95,6 +151,13 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
             case ProjectViewItemKind.SOURCE_DIRECTORY:
             case ProjectViewItemKind.OBJECT_DIRECTORY: {
                 if (!element.parentProjectId) return undefined;
+                if (element.itemKind === ProjectViewItemKind.SOURCE_DIRECTORY) {
+                    const parent = this.findDirectory(
+                        element.parentProjectId,
+                        element.uri.fsPath,
+                    )?.parent;
+                    if (parent) return parent.item;
+                }
                 if (element.parentProjectId === this.projectViewInfo.runtime_project?.project.id) {
                     return this.makeRuntimeProjectItem();
                 }
@@ -102,41 +165,8 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
             }
 
             case ProjectViewItemKind.SOURCE_FILE: {
-                if (!element.parentProjectId) return undefined;
-
-                // Reconstruct the SOURCE_DIRECTORY that is the logical parent of
-                // this source file directly from projectViewInfo, without going
-                // through getChildren().  Using getChildren(undefined) would not
-                // work here because in hierarchical mode it only returns the root
-                // project; source files in a sub-project would therefore appear
-                // parentless to VS Code.
-                let entry: ProjectEntry | undefined;
-                if (element.parentProjectId === this.projectViewInfo.runtime_project?.project.id) {
-                    entry = this.projectViewInfo.runtime_project;
-                } else {
-                    entry = this.projectViewInfo.projects.get(element.parentProjectId);
-                }
-                if (!entry) return undefined;
-
-                // Use the directory carried on the item if available (set by
-                // findSourceFileItem / getChildren from source.directory);
-                // fall back to dirname(uri) only for items created by older
-                // code paths that do not set sourceDirectory.
-                const normalizedDir =
-                    element.sourceDirectory ?? normalizeFsPath(path.dirname(element.uri.fsPath));
-
-                const sourcesByDir = buildSourcesByDir(
-                    entry.sources,
-                    entry.project.source_directories,
-                );
-                const sources = sourcesByDir.get(normalizedDir) ?? [];
-
-                const dirItem = createSourceDirectoryItem(
-                    normalizedDir,
-                    sources,
-                    element.parentProjectId,
-                );
-                return dirItem;
+                const dir = element.sourceDirectory ?? path.dirname(element.uri.fsPath);
+                return this.findDirectory(element.parentProjectId, dir)?.item;
             }
         }
     }
@@ -269,26 +299,22 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
             return [];
         }
 
-        // Source directory items return their source files as children
         if (element?.itemKind === ProjectViewItemKind.SOURCE_DIRECTORY) {
-            if (!element.sources) return [];
-            const filteredSources = this.filterString
-                ? element.sources.filter((s) => this.sourceInfoMatchesFilter(s))
-                : element.sources;
-            return filteredSources.map((source) => {
-                const fileItem = createSourceFileItem(source, element.parentProjectId);
-                return fileItem;
-            });
+            const dir = this.findDirectory(element.parentProjectId, element.uri.fsPath);
+            if (!dir) return [];
+            const sources = dir.item.sources ?? [];
+            return [
+                ...this.visibleDirectories(dir.children),
+                ...sources
+                    .filter((s) => !this.filterString || this.sourceInfoMatchesFilter(s))
+                    .map((s) => createSourceFileItem(s, element.parentProjectId)),
+            ];
         }
 
         // The runtime project item returns its own source directory / file children
         if (element?.itemKind === ProjectViewItemKind.RUNTIME_PROJECT) {
             if (!this.projectViewInfo?.runtime_project) return [];
-            const items = this.getProjectChildren(this.projectViewInfo.runtime_project);
-            if (this.filterString) {
-                return items.filter((item) => this.filterProjectChild(item));
-            }
-            return items;
+            return this.getProjectChildren(this.projectViewInfo.runtime_project);
         }
 
         // If no element is provided, return the root item(s)
@@ -376,22 +402,7 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
             return [];
         }
 
-        const items: ProjectViewItem[] = this.getProjectChildren(entry);
-
-        // In flat mode, suppress sub-project children (projects already shown at root level)
-        const filtered = this.flatMode
-            ? items.filter(
-                  (item) =>
-                      item.itemKind !== ProjectViewItemKind.SUB_PROJECT &&
-                      item.itemKind !== ProjectViewItemKind.ROOT_PROJECT,
-              )
-            : items;
-
-        // Filter items if a filter is active
-        if (this.filterString) {
-            return filtered.filter((item) => this.filterProjectChild(item));
-        }
-        return filtered;
+        return this.getProjectChildren(entry);
     }
 
     /**
@@ -400,18 +411,12 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
      * first, followed by imported/aggregated/extended sub-project items.
      */
     private getProjectChildren(entry: ProjectEntry): ProjectViewItem[] {
-        const items: ProjectViewItem[] = [];
-
         if (!this.projectViewInfo) {
-            return items;
+            return [];
         }
 
-        const sourcesByDir = buildSourcesByDir(entry.sources, entry.project.source_directories);
-
-        for (const [dir, sources] of sourcesByDir) {
-            const dirItem = createSourceDirectoryItem(dir, sources, entry.project.id);
-            items.push(dirItem);
-        }
+        const roots = [...this.getDirectories(entry).values()].filter((dir) => !dir.parent);
+        const items = this.visibleDirectories(roots);
 
         // Add object directory item when the setting is enabled
         if (this.showObjectDirs && entry.project.object_dir) {
@@ -426,15 +431,21 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
             );
             objDirItem.description = objDir;
             objDirItem.tooltip = `Object directory: ${objDir}`;
-            items.push(objDirItem);
+            if (!this.filterString || this.matchesFilter(objDirItem)) items.push(objDirItem);
         }
+
+        // In flat mode all projects are already shown at the root.
+        if (this.flatMode) return items;
 
         // Add sub-project children (imports, aggregated, extended)
         const subProjectIds = [...entry.imports, ...entry.aggregated, ...entry.extended];
 
         for (const subId of subProjectIds) {
             const subEntry = this.projectViewInfo.projects.get(subId);
-            if (subEntry) {
+            if (
+                subEntry &&
+                (!this.filterString || this.projectOrDescendantMatchesFilter(subEntry))
+            ) {
                 const subUri = vscode.Uri.file(subEntry.project.file_name);
                 items.push(
                     new ProjectViewItem(
@@ -502,10 +513,18 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
      * Checks if a source directory or any of its source files match the
      * current filter string.
      */
-    private sourceDirOrChildMatchesFilter(dirPath: string, sources: ProjectSourceInfo[]): boolean {
-        const filter = this.filterString;
-        if (dirPath.toLowerCase().includes(filter)) return true;
-        return sources.some((s) => this.sourceInfoMatchesFilter(s));
+    private sourceDirOrChildMatchesFilter(dir: SourceDirectory): boolean {
+        return (
+            this.matchesFilter(dir.item) ||
+            (dir.item.sources ?? []).some((s) => this.sourceInfoMatchesFilter(s)) ||
+            dir.children.some((child) => this.sourceDirOrChildMatchesFilter(child))
+        );
+    }
+
+    private visibleDirectories(directories: SourceDirectory[]): ProjectViewItem[] {
+        return directories
+            .filter((dir) => !this.filterString || this.sourceDirOrChildMatchesFilter(dir))
+            .map((dir) => dir.item);
     }
 
     /**
@@ -528,9 +547,8 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
         if (entry.project.file_name.toLowerCase().includes(filter)) return true;
 
         // Match on source directories and their files.
-        const sourcesByDir = buildSourcesByDir(entry.sources, entry.project.source_directories);
-        for (const [dir, sources] of sourcesByDir) {
-            if (this.sourceDirOrChildMatchesFilter(dir, sources)) return true;
+        for (const dir of this.getDirectories(entry).values()) {
+            if (!dir.parent && this.sourceDirOrChildMatchesFilter(dir)) return true;
         }
 
         // Match on object directory path
@@ -549,46 +567,31 @@ export class ProjectFileTree implements ProjectViewTree<ProjectViewItem> {
     }
 
     /**
-     * Determines whether a direct child of a project item should be shown
-     * when a filter is active.
-     *
-     * - Source directories: shown if the directory path or any contained file matches.
-     * - Sub-projects: shown if the project itself or any descendant matches.
-     * - Other items (object directory): shown if their label or URI path matches.
-     */
-    private filterProjectChild(item: ProjectViewItem): boolean {
-        if (!this.filterString) return true;
-        switch (item.itemKind) {
-            case ProjectViewItemKind.SOURCE_DIRECTORY:
-                return this.sourceDirOrChildMatchesFilter(item.uri.fsPath, item.sources ?? []);
-            case ProjectViewItemKind.SUB_PROJECT:
-            case ProjectViewItemKind.ROOT_PROJECT: {
-                if (!item.projectId || !this.projectViewInfo) return false;
-                const entry = this.projectViewInfo.projects.get(item.projectId);
-                return entry ? this.projectOrDescendantMatchesFilter(entry) : false;
-            }
-            default:
-                return this.matchesFilter(item);
-        }
-    }
-
-    /**
      * Updates the view display settings and refreshes the tree.
      *
      * @param flatMode - Show all projects as a flat list instead of a hierarchy
      * @param showObjectDirs - Show object directories as children of each project
      * @param showRuntimeFiles - Show the runtime project (when available from the server)
      * @param sortOrder - Sort names within each group or preserve the original ALS order
+     * @param hierarchicalDirectories - Nest source directories within each project
      */
     setViewSettings(
         flatMode: boolean,
         showObjectDirs: boolean,
         showRuntimeFiles: boolean,
         sortOrder = this.sortOrder,
+        hierarchicalDirectories = this.hierarchicalDirectories,
     ): void {
         this.flatMode = flatMode;
         this.showObjectDirs = showObjectDirs;
         this.showRuntimeFiles = showRuntimeFiles;
         this.sortOrder = sortOrder;
+
+        // Only the directory layout changes cached parent links and labels.
+        // Rebuild them the next time a project's directories are requested.
+        if (this.hierarchicalDirectories !== hierarchicalDirectories) {
+            this.hierarchicalDirectories = hierarchicalDirectories;
+            this.directoriesByProject.clear();
+        }
     }
 }

@@ -376,11 +376,16 @@ layout:
 | Option | Layout | Setting | Description |
 | --- | --- | --- | --- |
 | Flat Mode | Files | [`ada.projectView.flatMode`](./settings.md#projectviewflatmode) | Show all projects as a flat list rather than a hierarchy |
+| Hierarchical Directories | Files | [`ada.projectView.hierarchicalDirectories`](./settings.md#projectviewhierarchicaldirectories) | Nest source directories within each project, including in Flat Mode |
 | Show Object Directories | Files | [`ada.projectView.showObjectDirectories`](./settings.md#projectviewshowobjectdirectories) | Show each project's object directory |
 | Show Runtime Files | Both | [`ada.projectView.showRuntimeFiles`](./settings.md#projectviewshowruntimefiles) | Show GNAT runtime source files |
 
-Unit Hierarchy offers only **Show Runtime Files**. The file layout's Flat Mode
-and Show Object Directories values are preserved when switching layouts.
+**Hierarchical Directories** changes only how the project's source directories
+are displayed. The active project and scenario variables still determine which
+sources appear; folders are not scanned for extra files.
+
+Unit Hierarchy offers only **Show Runtime Files**. Files-only options are
+preserved when switching layouts.
 These options can also be changed through the corresponding
 [VS Code settings](./settings.md).
 
