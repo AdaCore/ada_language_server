@@ -1339,11 +1339,28 @@ package body LSP.Ada_Handlers is
 
             Name               : Libadalang.Analysis.Name := No_Name;
             Import_Suggestions : Import_Type_Ordered_Set;
+            Current            : Ada_Node :=
+              (if Node.Kind in Ada_Dotted_Name_Range
+               then Node
+               else Node.Parent);
 
          begin
             if not Single_Location then
                return;
             end if;
+
+            --  With the cursor on Types in "Pkg.Types.", the parent is
+            --  "Pkg.Types". Walk up one more level to see the last dot.
+            --  Skip auto-import because there is no name after that dot.
+            while not Current.Is_Null
+              and then Current.Kind in Ada_Dotted_Name_Range
+            loop
+               if not LSP.Utils.Is_Complete_Name (Current.As_Name) then
+                  return;
+               end if;
+
+               Current := Current.Parent;
+            end loop;
 
             if not Is_Auto_Import_Available
                      (Unit              => Node.Unit,
@@ -2037,18 +2054,17 @@ package body LSP.Ada_Handlers is
 
          declare
             Expr : constant Libadalang.Analysis.Ada_Node := Node.Parent;
-            Name : Libadalang.Analysis.Name;
+            Name : constant Libadalang.Analysis.Name :=
+              (if Expr.Kind in Ada_Call_Expr_Range
+               then Expr.As_Call_Expr.F_Name
+               else Libadalang.Analysis.No_Name);
             Decl : Libadalang.Analysis.Basic_Decl;
          begin
-            case Expr.Kind is
-               when Libadalang.Common.Ada_Call_Expr =>
-                  Name := Expr.As_Call_Expr.F_Name;
+            if not LSP.Utils.Is_Complete_Name (Name) then
+               return False;
+            end if;
 
-               when others =>
-                  return False;
-            end case;
-
-            Decl := Name.P_Referenced_Decl;
+            Decl := Name.P_Failsafe_Referenced_Decl.Decl.As_Basic_Decl;
 
             if Decl.Is_Null then
                return False;

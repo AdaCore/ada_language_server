@@ -440,6 +440,16 @@ package body LSP.Utils is
              ("{}", VSS.Strings.Formatters.Integers.Image (Value.Integer)),
          when False => Value.Virtual_String);
 
+   ----------------------
+   -- Is_Complete_Name --
+   ----------------------
+
+   function Is_Complete_Name (Name : Libadalang.Analysis.Name) return Boolean
+   is (not Name.Is_Null
+       and then
+         (Name.Kind not in Libadalang.Common.Ada_Dotted_Name_Range
+          or else not Name.As_Dotted_Name.F_Suffix.Is_Null));
+
    ------------------
    -- Is_Synthetic --
    ------------------

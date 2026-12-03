@@ -1,0 +1,135 @@
+[
+   {
+      "comment": [
+         "Check code actions while the name after Types. is missing.",
+         "Extract Variable should still work on the first argument of Outer,",
+         "and neither the identifier nor the trailing dot should offer actions."
+      ]
+   },
+   {
+      "start": { "cmd": ["${ALS}"] }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 0,
+            "method": "initialize",
+            "params": {
+               "rootUri": "$URI{.}",
+               "capabilities": {
+                  "textDocument": {
+                     "codeAction": {
+                        "codeActionLiteralSupport": {
+                           "codeActionKind": { "valueSet": ["refactor.extract"] }
+                        }
+                     }
+                  }
+               }
+            }
+         },
+         "wait": [{ "id": 0 }]
+      }
+   },
+   {
+      "send": {
+         "request": { "jsonrpc": "2.0", "method": "initialized", "params": {} },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{foo.adb}",
+                  "languageId": "ada",
+                  "version": 1,
+                  "text": "procedure Foo is\n   package Types is type Num is new Integer; end Types;\n   procedure Outer (A : Integer; B : Integer) is null;\nbegin\n   Outer (123, Types.(2));\n   Outer (123, Types .);\nend Foo;\n"
+               }
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "comment": "Select 123 in Outer (123, Types.(2)).",
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "textDocument/codeAction",
+            "params": {
+               "textDocument": { "uri": "$URI{foo.adb}" },
+               "range": {
+                  "start": { "line": 4, "character": 10 },
+                  "end": { "line": 4, "character": 13 }
+               },
+               "context": { "diagnostics": [] }
+            }
+         },
+         "wait": [{
+            "id": 1,
+            "result": ["<HAS>", { "title": "Extract Variable" }]
+         }]
+      }
+   },
+   {
+      "comment": "Place the cursor inside Types.",
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "textDocument/codeAction",
+            "params": {
+               "textDocument": { "uri": "$URI{foo.adb}" },
+               "range": {
+                  "start": { "line": 5, "character": 17 },
+                  "end": { "line": 5, "character": 17 }
+               },
+               "context": { "diagnostics": [] }
+            }
+         },
+         "wait": [{ "id": 2, "result": null }]
+      }
+   },
+   {
+      "comment": [
+         "Place the cursor on the dot. The space before it prevents ALS",
+         "from selecting the end of the identifier instead."
+      ],
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "textDocument/codeAction",
+            "params": {
+               "textDocument": { "uri": "$URI{foo.adb}" },
+               "range": {
+                  "start": { "line": 5, "character": 21 },
+                  "end": { "line": 5, "character": 21 }
+               },
+               "context": { "diagnostics": [] }
+            }
+         },
+         "wait": [{ "id": 3, "result": null }]
+      }
+   },
+   {
+      "send": {
+         "request": { "jsonrpc": "2.0", "id": 4, "method": "shutdown", "params": null },
+         "wait": [{ "id": 4, "result": null }]
+      }
+   },
+   {
+      "send": {
+         "request": { "jsonrpc": "2.0", "method": "exit" },
+         "wait": []
+      }
+   },
+   {
+      "stop": { "exit_code": 0 }
+   }
+]

@@ -104,6 +104,9 @@ package LSP.Utils is
    --  to convert LAL's Source_Location_Range to LSP's Range. Consider to
    --  use Document.To_LSP_Range instead, or add necessary wrapper.
 
+   function Is_Complete_Name (Name : Libadalang.Analysis.Name) return Boolean;
+   --  Return False for a missing name or a dotted name with no final part.
+
    function Is_Synthetic
      (Node : Libadalang.Analysis.Ada_Node'Class) return Boolean;
    --  Check if Node is in a synthetic file (like "__standard").
