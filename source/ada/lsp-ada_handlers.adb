@@ -3769,29 +3769,16 @@ package body LSP.Ada_Handlers is
       begin
          Node := Document.Get_Node_At (Context.all, Position);
 
-         declare
-            Name_Node : constant Libadalang.Analysis.Name :=
-              Laltools.Common.Get_Node_As_Name (Node);
-
-         begin
-            --  Is this a type cast?
-
-            if not Name_Node.Is_Null
-              and then not Name_Node.P_Name_Designated_Type.Is_Null
-              --  Does the cast make sense?
-              --   and then Active_Position = 0
-              --  Do we have the previous signatures?
-              and then Value.context.Is_Set
-              and then Value.context.Value.activeSignatureHelp.Is_Set
-            then
-               --  At this point, the user is writing a typecast in a previous
-               --  signature => keep showing the previous signatures.
-
-               Response.Value := Value.context.Value.activeSignatureHelp.Value;
-
-               return;
-            end if;
-         end;
+         if Value.context.Is_Set
+           and then Value.context.Value.activeSignatureHelp.Is_Set
+           and then
+             LSP.Utils.Is_Type_Name (Laltools.Common.Get_Node_As_Name (Node))
+         then
+            --  Keep showing the previous signatures while the user writes
+            --  a type conversion inside a call.
+            Response.Value := Value.context.Value.activeSignatureHelp.Value;
+            return;
+         end if;
 
          --  Try to get signatures at the the cursor location
          --  i.e "Foo (1,|"

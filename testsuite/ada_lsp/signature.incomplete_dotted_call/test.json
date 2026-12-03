@@ -1,0 +1,98 @@
+[
+   {
+      "comment": [
+         "Retrigger signature help just after the opening parenthesis in Types.(2).",
+         "The inner call has no name after the dot. Show the signature of Outer",
+         "and move the active parameter from A to B."
+      ]
+   },
+   {
+      "start": { "cmd": ["${ALS}"] }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 0,
+            "method": "initialize",
+            "params": {
+               "rootUri": "$URI{.}",
+               "capabilities": {
+                  "textDocument": { "signatureHelp": { "contextSupport": true } }
+               }
+            }
+         },
+         "wait": [{ "id": 0 }]
+      }
+   },
+   {
+      "send": {
+         "request": { "jsonrpc": "2.0", "method": "initialized", "params": {} },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{foo.adb}",
+                  "languageId": "ada",
+                  "version": 1,
+                  "text": "procedure Foo is\n   package Types is type Num is new Integer; end Types;\n   procedure Outer (A : Integer; B : Integer) is null;\nbegin\n   Outer (123, Types.(2));\nend Foo;\n"
+               }
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "textDocument/signatureHelp",
+            "params": {
+               "textDocument": { "uri": "$URI{foo.adb}" },
+               "position": { "line": 4, "character": 22 },
+               "context": {
+                  "triggerKind": 2,
+                  "triggerCharacter": "(",
+                  "isRetrigger": true,
+                  "activeSignatureHelp": {
+                     "signatures": [{
+                        "label": "procedure Outer (A : Integer; B : Integer)",
+                        "parameters": [{ "label": "A" }, { "label": "B" }]
+                     }],
+                     "activeParameter": 0
+                  }
+               }
+            }
+         },
+         "wait": [{
+            "id": 1,
+            "result": {
+               "signatures": [{ "label": "procedure Outer (A : Integer; B : Integer)" }],
+               "activeParameter": 1
+            }
+         }]
+      }
+   },
+   {
+      "send": {
+         "request": { "jsonrpc": "2.0", "id": 2, "method": "shutdown", "params": null },
+         "wait": [{ "id": 2, "result": null }]
+      }
+   },
+   {
+      "send": {
+         "request": { "jsonrpc": "2.0", "method": "exit" },
+         "wait": []
+      }
+   },
+   {
+      "stop": { "exit_code": 0 }
+   }
+]

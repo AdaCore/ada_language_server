@@ -468,6 +468,21 @@ package body LSP.Utils is
       return Std = Unit;
    end Is_Synthetic;
 
+   ------------------
+   -- Is_Type_Name --
+   ------------------
+
+   function Is_Type_Name (Name : Libadalang.Analysis.Name) return Boolean is
+   begin
+      return
+        Is_Complete_Name (Name)
+        and then not Name.P_Name_Designated_Type.Is_Null;
+   exception
+      when Libadalang.Common.Property_Error =>
+         --  A name may still fail to resolve while the user is typing.
+         return False;
+   end Is_Type_Name;
+
    -------------------------
    -- Node_Location_Image --
    -------------------------

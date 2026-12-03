@@ -111,6 +111,9 @@ package LSP.Utils is
      (Node : Libadalang.Analysis.Ada_Node'Class) return Boolean;
    --  Check if Node is in a synthetic file (like "__standard").
 
+   function Is_Type_Name (Name : Libadalang.Analysis.Name) return Boolean;
+   --  Whether Name denotes a type. Return False if it cannot be resolved.
+
    procedure Format_Vector
      (Cmd      : Standard.Utils.Command_Lines.Command_Line;
       Input    : Standard.Utils.Char_Vectors.Char_Vector;
