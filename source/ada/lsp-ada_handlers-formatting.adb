@@ -16,9 +16,14 @@
 ------------------------------------------------------------------------------
 
 with Ada.Characters.Wide_Wide_Latin_1;
+with Ada.Containers.Indefinite_Hashed_Maps;
+with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 
+with Gnatformat.Formatting;
+
 with Langkit_Support.Diagnostics;
+with Langkit_Support.Generic_API.Unparsing;
 with Langkit_Support.Token_Data_Handlers;
 with Langkit_Support.Types;
 
@@ -26,7 +31,13 @@ with Libadalang.Lexer;
 
 with LSP.Enumerations;
 with VSS.Characters.Latin;
+with VSS.Regular_Expressions;
+with VSS.String_Vectors;
+with VSS.Strings.Conversions;
 with VSS.Strings.Cursors.Iterators.Characters;
+with VSS.Strings.Cursors.Markers;
+with VSS.Strings.Hash;
+with VSS.Transformers.Casing;
 
 package body LSP.Ada_Handlers.Formatting is
 
@@ -41,6 +52,338 @@ package body LSP.Ada_Handlers.Formatting is
    Incorrect_Code_Msg : constant VSS.Strings.Virtual_String :=
      "GNATformat: Syntactically invalid code can't be formatted";
    --  Error message sent when trying to format invalid code.
+
+   --------------------
+   -- Format_Snippet --
+   --------------------
+
+   procedure Format_Snippet
+     (Context   : LSP.Ada_Contexts.Context;
+      URI       : LSP.Structures.DocumentUri;
+      Text      : VSS.Strings.Virtual_String;
+      Offset    : Natural;
+      Formatted : out VSS.Strings.Virtual_String;
+      Success   : out Boolean)
+   is
+      use Ada.Strings.Unbounded;
+      use VSS.Strings;
+
+      package Encoding_Maps is new Ada.Containers.Indefinite_Hashed_Maps
+        (Key_Type        => VSS.Strings.Virtual_String,
+         Element_Type    => VSS.Strings.Virtual_String,
+         Hash            => VSS.Strings.Hash,
+         Equivalent_Keys => VSS.Strings."=");
+
+      Rule : constant Libadalang.Common.Grammar_Rule :=
+        Libadalang.Common.Param_Assoc_Rule;
+      --  A parameter association can contain a call or an aggregate.
+
+      Encoding : Encoding_Maps.Map;
+      --  Map of Snippet fake name to snippet:
+      --  {"foobar_1" : "$1", "foobar_2" : "${2: Integer}"}
+      --  $0 will not be replaced
+
+      Placeholder_Prefix : Virtual_String := "foobar_";
+
+      function Encode_String (S : Virtual_String) return Virtual_String;
+      --  Create pseudo code for the snippet
+
+      function Decode_String (S : Virtual_String) return Virtual_String;
+      --  Recreate the snippet via the pseudo code
+
+      function Snippet_Placeholder (S : Virtual_String) return Virtual_String
+      is (Placeholder_Prefix & S);
+      --  Generate a fake entity for a snippet (S is the index of the snippet)
+      --  The length of the placeholder will affect where the strings is cut
+      --  to avoid exceeding line length => 8/9 characters seems to be
+      --  reasonable (most of the time a placeholder is replacing the
+      --  parameter type's name)
+
+      function Find_Next_Placeholder
+        (S     : Virtual_String;
+         Start :
+           VSS.Strings.Cursors.Iterators.Characters.Character_Iterator'Class)
+         return VSS.Regular_Expressions.Regular_Expression_Match;
+      --  Find the next placeholder starting from Start in S
+
+      function Post_Pretty_Print (S : Virtual_String) return Virtual_String;
+      --  Indent the block using the initial location and add back $0 (it has
+      --  been removed to not generate invalid pseudo code)
+
+      -------------------
+      -- Encode_String --
+      -------------------
+
+      function Encode_String (S : Virtual_String) return Virtual_String is
+         Res           : Virtual_String;
+         Start_Encoded : VSS.Strings.Cursors.Markers.Character_Marker;
+         Search_Index  : Boolean := False;
+         Encoded_Index : Virtual_String;
+         In_Snippet    : Boolean := False;
+
+         procedure Add_Placeholder
+           (Cursor : VSS.Strings.Cursors.Abstract_Cursor'Class);
+
+         ---------------------
+         -- Add_Placeholder --
+         ---------------------
+
+         procedure Add_Placeholder
+           (Cursor : VSS.Strings.Cursors.Abstract_Cursor'Class)
+         is
+            Placeholder : constant Virtual_String :=
+              Snippet_Placeholder (Encoded_Index);
+         begin
+            if not Encoded_Index.Is_Empty then
+               Encoding.Insert
+                 (Placeholder,
+                  S.Slice (S.At_Character (Start_Encoded), Cursor));
+               Append (Res, Placeholder);
+               Encoded_Index.Clear;
+            end if;
+         end Add_Placeholder;
+
+         I     : VSS.Strings.Cursors.Iterators.Characters.Character_Iterator :=
+           S.At_First_Character;
+         Dummy : Boolean;
+      begin
+         while I.Has_Element loop
+            case I.Element is
+               when '$' =>
+                  Search_Index := True;
+                  Start_Encoded := I.Marker;
+                  Encoded_Index.Clear;
+
+               when '{' =>
+                  In_Snippet := True;
+
+               when '}' =>
+                  Add_Placeholder (I);
+                  In_Snippet := False;
+                  Search_Index := False;
+
+               when '0' .. '9' =>
+                  if Search_Index then
+                     Append (Encoded_Index, I.Element);
+                  elsif not In_Snippet then
+                     Append (Res, I.Element);
+                  end if;
+
+               when others =>
+                  Search_Index := False;
+                  if not In_Snippet then
+                     Add_Placeholder (I);
+                     Append (Res, I.Element);
+                  end if;
+            end case;
+            Dummy := I.Forward;
+         end loop;
+
+         --  Do nothing for $0 which will be removed at the end
+
+         return Res;
+      end Encode_String;
+
+      -------------------
+      -- Decode_String --
+      -------------------
+
+      function Decode_String (S : Virtual_String) return Virtual_String is
+         use type VSS.Characters.Virtual_Character;
+
+         Res   : Virtual_String;
+         U     : Virtual_String := S;
+         Dummy : Boolean;
+      begin
+         --  Remove the extra whitespace at the start
+         while U.At_First_Character.Element = VSS.Characters.Latin.Space loop
+            U.Delete (U.At_First_Character, U.At_First_Character);
+         end loop;
+
+         declare
+            Iterator :
+              VSS.Strings.Cursors.Iterators.Characters.Character_Iterator :=
+                U.At_First_Character;
+         begin
+            loop
+               declare
+                  Match :
+                    constant VSS
+                               .Regular_Expressions
+                               .Regular_Expression_Match :=
+                      Find_Next_Placeholder (U, Iterator);
+               begin
+                  exit when not Match.Has_Match;
+                  declare
+                     Pos :
+                       VSS
+                         .Strings
+                         .Cursors
+                         .Iterators
+                         .Characters
+                         .Character_Iterator :=
+                         U.At_Character (Match.First_Marker);
+                  begin
+                     Dummy := Pos.Backward;
+                     Append (Res, U.Slice (Iterator, Pos));
+                  end;
+                  Append
+                    (Res,
+                     Encoding
+                       (VSS.Transformers.Casing.To_Lowercase.Transform
+                          (Match.Captured)));
+                  Iterator.Set_At (Match.Last_Marker);
+                  Dummy := Iterator.Forward;
+               end;
+            end loop;
+
+            Append (Res, U.Slice (Iterator, U.At_Last_Character));
+         end;
+
+         return Res;
+      end Decode_String;
+
+      ---------------------------
+      -- Find_Next_Placeholder --
+      ---------------------------
+
+      function Find_Next_Placeholder
+        (S     : Virtual_String;
+         Start :
+           VSS.Strings.Cursors.Iterators.Characters.Character_Iterator'Class)
+         return VSS.Regular_Expressions.Regular_Expression_Match
+      is
+         Placeholder_Regexp :
+           constant VSS.Regular_Expressions.Regular_Expression :=
+             VSS.Regular_Expressions.To_Regular_Expression
+               (Placeholder_Prefix & "[0-9]+",
+                Options =>
+                  [VSS.Regular_Expressions.Case_Insensitive => True,
+                   others                                   => False]);
+      begin
+         return Placeholder_Regexp.Match (S, Start);
+      end Find_Next_Placeholder;
+
+      -----------------------
+      -- Post_Pretty_Print --
+      -----------------------
+
+      function Post_Pretty_Print (S : Virtual_String) return Virtual_String is
+         Res : Virtual_String;
+      begin
+         --  Remove this condition when V725-006 is fixed
+         if Ends_With (S, New_Line_Function) then
+            declare
+               C     :
+                 VSS.Strings.Cursors.Iterators.Characters.Character_Iterator :=
+                   S.At_Last_Character;
+               Dummy : Boolean;
+            begin
+               Dummy := C.Backward;
+               Res := Slice (S, S.At_First_Character, C);
+            end;
+         else
+            Res := S;
+         end if;
+
+         --  Add the offset for each lines except the first one which is
+         --  already aligned with the cursor
+         declare
+            Lines : constant VSS.String_Vectors.Virtual_String_Vector :=
+              Res.Split_Lines
+                (Terminators     =>
+                   (VSS.Strings.CR | VSS.Strings.CRLF | VSS.Strings.LF => True,
+                    others                                             =>
+                      False),
+                 Keep_Terminator => True);
+            First : Boolean := True;
+         begin
+            Res := Empty_Virtual_String;
+            for Line of Lines loop
+               if First then
+                  First := False;
+                  Res.Append (Line);
+               else
+                  Res.Append
+                    (VSS.Strings.Conversions.To_Virtual_String
+                       (Ada.Strings.Fixed."*" (Offset, " "))
+                     & Line);
+               end if;
+            end loop;
+         end;
+
+         --  Add back snippet terminator
+         Append (Res, "$0");
+         return Res;
+      end Post_Pretty_Print;
+
+   begin
+      Formatted.Clear;
+      Success := False;
+
+      --  Keep real names in the snippet distinct from temporary identifiers.
+      while Find_Next_Placeholder (Text, Text.At_First_Character).Has_Match
+      loop
+         Placeholder_Prefix.Prepend ("als_");
+      end loop;
+
+      declare
+         Output   : Unbounded_String;
+         S        : Virtual_String;
+         Tmp_Unit : Libadalang.Analysis.Analysis_Unit;
+      begin
+         declare
+            Full          : constant String :=
+              VSS.Strings.Conversions.To_UTF_8_String (Encode_String (Text));
+            Error         : VSS.Strings.Virtual_String;
+            --  Use the destination document's base name to honour its
+            --  source-specific layout and keyword casing options.
+            Configuration :
+              constant Langkit_Support
+                         .Generic_API
+                         .Unparsing
+                         .Unparsing_Configuration :=
+                Context.Get_Unparsing_Configuration
+                  (Format_Options  => Context.Get_Format_Options,
+                   Source_Filename =>
+                     Context.URI_To_File (URI).Display_Base_Name,
+                   Error           => Error);
+         begin
+            --  The loader has logged the diagnostics. Keep the generated
+            --  snippet intact when its requested layout cannot be loaded.
+            if not Error.Is_Empty then
+               return;
+            end if;
+
+            --  LAL keeps a unit's parsing rule, so use one unit per rule.
+            Tmp_Unit :=
+              Libadalang.Analysis.Get_From_Buffer
+                (Context  => Context.Snippet_Context,
+                 Filename => Rule'Image,
+                 Buffer   => Full,
+                 Rule     => Rule);
+            Output :=
+              Gnatformat.Formatting.Format
+                (Unit           => Tmp_Unit,
+                 Format_Options => Context.Get_Format_Options,
+                 Configuration  => Configuration);
+
+         exception
+            when E : others =>
+               --  Failed to pretty print the snippet, keep the previous
+               --  value.
+               Context.Tracer.Trace_Exception (E);
+               return;
+         end;
+
+         S := VSS.Strings.Conversions.To_Virtual_String (To_String (Output));
+
+         if not S.Is_Empty then
+            Formatted := Post_Pretty_Print (Decode_String (S));
+            Success := True;
+         end if;
+      end;
+   end Format_Snippet;
 
    -------------------
    -- Reindent_Line --
@@ -68,8 +411,8 @@ package body LSP.Ada_Handlers.Formatting is
       --  Count the number of Blank characters at the start
       while Character_It.Forward loop
          if Character_It.Element = VSS.Characters.Latin.Space
-           or else Character_It.Element
-                   = VSS.Characters.Latin.Character_Tabulation
+           or else
+             Character_It.Element = VSS.Characters.Latin.Character_Tabulation
          then
             First_Non_Blank := First_Non_Blank + 1;
          else
@@ -204,50 +547,54 @@ package body LSP.Ada_Handlers.Formatting is
       UTF_8 : constant Ada.Strings.Unbounded.Unbounded_String :=
         Ada.Strings.Unbounded.To_Unbounded_String ("utf-8");
 
-      function Start_Sloc (Span : Langkit_Support.Slocs.Source_Location_Range)
-        return Langkit_Support.Slocs.Source_Location
-          renames Langkit_Support.Slocs.Start_Sloc;
+      function Start_Sloc
+        (Span : Langkit_Support.Slocs.Source_Location_Range)
+         return Langkit_Support.Slocs.Source_Location
+      renames Langkit_Support.Slocs.Start_Sloc;
 
-      function End_Sloc (Span : Langkit_Support.Slocs.Source_Location_Range)
-        return Langkit_Support.Slocs.Source_Location
-          renames Langkit_Support.Slocs.End_Sloc;
+      function End_Sloc
+        (Span : Langkit_Support.Slocs.Source_Location_Range)
+         return Langkit_Support.Slocs.Source_Location
+      renames Langkit_Support.Slocs.End_Sloc;
 
-      function Sloc_Range (Token : Libadalang.Common.Token_Reference)
-        return Langkit_Support.Slocs.Source_Location_Range is
-          (Libadalang.Common.Sloc_Range
-             (Libadalang.Common.Data (Token)));
+      function Sloc_Range
+        (Token : Libadalang.Common.Token_Reference)
+         return Langkit_Support.Slocs.Source_Location_Range
+      is (Libadalang.Common.Sloc_Range (Libadalang.Common.Data (Token)));
 
-      function Start_Sloc (Token : Libadalang.Common.Token_Reference)
-        return Langkit_Support.Slocs.Source_Location is
-          (Start_Sloc (Sloc_Range (Token)));
+      function Start_Sloc
+        (Token : Libadalang.Common.Token_Reference)
+         return Langkit_Support.Slocs.Source_Location
+      is (Start_Sloc (Sloc_Range (Token)));
 
-      function End_Sloc (Token : Libadalang.Common.Token_Reference)
-        return Langkit_Support.Slocs.Source_Location is
-          (End_Sloc (Sloc_Range (Token)));
+      function End_Sloc
+        (Token : Libadalang.Common.Token_Reference)
+         return Langkit_Support.Slocs.Source_Location
+      is (End_Sloc (Sloc_Range (Token)));
 
       function Is_Inside
         (Sloc : Langkit_Support.Slocs.Source_Location;
-         Span : Langkit_Support.Slocs.Source_Location_Range) return Boolean is
-          (Langkit_Support.Slocs.Compare (Span, Sloc) = Inside);
+         Span : Langkit_Support.Slocs.Source_Location_Range) return Boolean
+      is (Langkit_Support.Slocs.Compare (Span, Sloc) = Inside);
 
-      function Index (Token : Libadalang.Common.Token_Reference)
-        return Langkit_Support.Token_Data_Handlers.Token_Index is
-          (Libadalang.Common.Index
-             (Libadalang.Common.Data (Token)));
+      function Index
+        (Token : Libadalang.Common.Token_Reference)
+         return Langkit_Support.Token_Data_Handlers.Token_Index
+      is (Libadalang.Common.Index (Libadalang.Common.Data (Token)));
 
       function Get_Start_Token
         (TDH : Langkit_Support.Token_Data_Handlers.Token_Data_Handler)
-          return Langkit_Support.Token_Data_Handlers.Token_Or_Trivia_Index;
+         return Langkit_Support.Token_Data_Handlers.Token_Or_Trivia_Index;
       --  Return the very first (non-trivia) token in TDH
 
       function Get_First_Token
         (From : Langkit_Support.Slocs.Source_Location)
-          return Libadalang.Common.Token_Reference;
+         return Libadalang.Common.Token_Reference;
       --  Get first (non-trivia) token after From
 
       function Get_Last_Token
         (To : Langkit_Support.Slocs.Source_Location)
-          return Libadalang.Common.Token_Reference;
+         return Libadalang.Common.Token_Reference;
       --  Get last (non-trivia) token before To
 
       type Spacing is record
@@ -291,13 +638,15 @@ package body LSP.Ada_Handlers.Formatting is
 
       function Get_First_Token
         (From : Langkit_Support.Slocs.Source_Location)
-          return Libadalang.Common.Token_Reference
+         return Libadalang.Common.Token_Reference
       is
          Result : Libadalang.Common.Token_Reference :=
            Unit.Lookup_Token (From);
       begin
-         while Result /= Libadalang.Common.No_Token and then
-           (Libadalang.Common.Is_Trivia (Result) or Start_Sloc (Result) < From)
+         while Result /= Libadalang.Common.No_Token
+           and then
+             (Libadalang.Common.Is_Trivia (Result)
+              or Start_Sloc (Result) < From)
          loop
             Result := Libadalang.Common.Next (@, True);
          end loop;
@@ -311,12 +660,13 @@ package body LSP.Ada_Handlers.Formatting is
 
       function Get_Last_Token
         (To : Langkit_Support.Slocs.Source_Location)
-          return Libadalang.Common.Token_Reference
+         return Libadalang.Common.Token_Reference
       is
          Result : Libadalang.Common.Token_Reference := Unit.Lookup_Token (To);
       begin
-         while Result /= Libadalang.Common.No_Token and then
-           (Libadalang.Common.Is_Trivia (Result) or End_Sloc (Result) > To)
+         while Result /= Libadalang.Common.No_Token
+           and then
+             (Libadalang.Common.Is_Trivia (Result) or End_Sloc (Result) > To)
          loop
             Result := Libadalang.Common.Previous (@, True);
          end loop;
@@ -330,16 +680,14 @@ package body LSP.Ada_Handlers.Formatting is
 
       function Get_Start_Token
         (TDH : Langkit_Support.Token_Data_Handlers.Token_Data_Handler)
-          return Langkit_Support.Token_Data_Handlers.Token_Or_Trivia_Index
+         return Langkit_Support.Token_Data_Handlers.Token_Or_Trivia_Index
       is
          Result : Langkit_Support.Token_Data_Handlers.Token_Or_Trivia_Index :=
            Langkit_Support.Token_Data_Handlers.First_Token_Or_Trivia (TDH);
       begin
-         if Result.Token
-           = Langkit_Support.Token_Data_Handlers.No_Token_Index
+         if Result.Token = Langkit_Support.Token_Data_Handlers.No_Token_Index
          then
-            Result :=
-              Langkit_Support.Token_Data_Handlers.Next (@, TDH, True);
+            Result := Langkit_Support.Token_Data_Handlers.Next (@, TDH, True);
          end if;
 
          return Result;
@@ -375,9 +723,10 @@ package body LSP.Ada_Handlers.Formatting is
       is
          use all type Libadalang.Common.Token_Kind;
 
-         function Kind (Token : Libadalang.Common.Token_Reference)
-           return Libadalang.Common.Token_Kind is
-             (Libadalang.Common.Kind (Libadalang.Common.Data (Token)));
+         function Kind
+           (Token : Libadalang.Common.Token_Reference)
+            return Libadalang.Common.Token_Kind
+         is (Libadalang.Common.Kind (Libadalang.Common.Data (Token)));
 
          Next    : Libadalang.Common.Token_Reference := Token;
          Forward : constant Boolean := Start_Sloc (Token) < Sloc;
@@ -418,14 +767,16 @@ package body LSP.Ada_Handlers.Formatting is
       is
          use all type VSS.Characters.General_Category;
 
-         function Is_New_Line (Item : Wide_Wide_Character) return Boolean is
-           (Item in Ada.Characters.Wide_Wide_Latin_1.CR
+         function Is_New_Line (Item : Wide_Wide_Character) return Boolean
+         is (Item
+             in Ada.Characters.Wide_Wide_Latin_1.CR
               | Ada.Characters.Wide_Wide_Latin_1.LF);
 
-         function Is_Space (Item : Wide_Wide_Character) return Boolean is
-           (VSS.Characters.Get_General_Category
-              (VSS.Characters.Virtual_Character'Base (Item)) = Space_Separator
-            or Item = Ada.Characters.Wide_Wide_Latin_1.HT);
+         function Is_Space (Item : Wide_Wide_Character) return Boolean
+         is (VSS.Characters.Get_General_Category
+               (VSS.Characters.Virtual_Character'Base (Item))
+             = Space_Separator
+             or Item = Ada.Characters.Wide_Wide_Latin_1.HT);
 
       begin
          for J in reverse TDH.Source_First .. From - 1 loop
@@ -542,25 +893,31 @@ package body LSP.Ada_Handlers.Formatting is
 
       Fix.Start_Token := Get_Start_Token (Fix.TDH);
 
-      Fix.First_Token.Token := Fix.Start_Token.Token +
-        Index (Origin.First_Token) - Index (Origin.Start_Token);
+      Fix.First_Token.Token :=
+        Fix.Start_Token.Token
+        + Index (Origin.First_Token)
+        - Index (Origin.Start_Token);
 
-      Fix.Last_Token.Token := Fix.Start_Token.Token +
-        Index (Origin.Last_Token) - Index (Origin.Start_Token);
+      Fix.Last_Token.Token :=
+        Fix.Start_Token.Token
+        + Index (Origin.Last_Token)
+        - Index (Origin.Start_Token);
 
-      Fix.From := Langkit_Support.Token_Data_Handlers.Get_Token
-        (Fix.TDH, Fix.First_Token.Token).Source_First;
+      Fix.From :=
+        Langkit_Support.Token_Data_Handlers.Get_Token
+          (Fix.TDH, Fix.First_Token.Token)
+          .Source_First;
 
-      Fix.To := Langkit_Support.Token_Data_Handlers.Get_Token
-        (Fix.TDH, Fix.Last_Token.Token).Source_Last;
+      Fix.To :=
+        Langkit_Support.Token_Data_Handlers.Get_Token
+          (Fix.TDH, Fix.Last_Token.Token)
+          .Source_Last;
 
-      Rewind_To_Begin_Of_Line
-        (Fix.TDH,
-         Fix.From,
-         Padding.New_Line_Before);
+      Rewind_To_Begin_Of_Line (Fix.TDH, Fix.From, Padding.New_Line_Before);
 
-      Result := VSS.Strings.To_Virtual_String
-        (Fix.TDH.Source_Buffer (Fix.From .. Fix.To));
+      Result :=
+        VSS.Strings.To_Virtual_String
+          (Fix.TDH.Source_Buffer (Fix.From .. Fix.To));
 
       Result.Append (VSS.Characters.Latin.Line_Feed);
 
@@ -632,8 +989,8 @@ package body LSP.Ada_Handlers.Formatting is
          else
            Document.Slice
              (((0, 0),
-               (Natural'Min (Document.Line_Count - 1,
-                Actual_Span.an_end.line + 1),
+               (Natural'Min
+                  (Document.Line_Count - 1, Actual_Span.an_end.line + 1),
                 0))));
       --  Get the relevant buffer to indent.
       --  If no span is provided, get the whole document buffer.
@@ -781,7 +1138,7 @@ package body LSP.Ada_Handlers.Formatting is
 
          if LSP_Options.gnatKeywordCasing.Is_Set then
             case LSP_Options.gnatKeywordCasing.Value is
-               when LSP.Enumerations.Keep  =>
+               when LSP.Enumerations.Keep =>
                   Format_Options_Builder.With_Keyword_Casing (Keep);
 
                when LSP.Enumerations.Lower =>
@@ -794,19 +1151,19 @@ package body LSP.Ada_Handlers.Formatting is
 
          if LSP_Options.gnatIdentifierCasing.Is_Set then
             case LSP_Options.gnatIdentifierCasing.Value is
-               when LSP.Enumerations.Keep       =>
+               when LSP.Enumerations.Keep =>
                   Format_Options_Builder.With_Identifier_Casing (Keep);
 
                when LSP.Enumerations.Definition =>
                   Format_Options_Builder.With_Identifier_Casing (Definition);
 
-               when LSP.Enumerations.Lower      =>
+               when LSP.Enumerations.Lower =>
                   Format_Options_Builder.With_Identifier_Casing (Lower);
 
-               when LSP.Enumerations.Upper      =>
+               when LSP.Enumerations.Upper =>
                   Format_Options_Builder.With_Identifier_Casing (Upper);
 
-               when LSP.Enumerations.Mixed      =>
+               when LSP.Enumerations.Mixed =>
                   Format_Options_Builder.With_Identifier_Casing (Mixed);
             end case;
          end if;

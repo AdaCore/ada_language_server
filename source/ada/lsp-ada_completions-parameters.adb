@@ -17,8 +17,8 @@
 
 with GNATCOLL.Utils;
 
-with Libadalang.Analysis;        use Libadalang.Analysis;
-with Libadalang.Common;          use Libadalang.Common;
+with Libadalang.Analysis; use Libadalang.Analysis;
+with Libadalang.Common;   use Libadalang.Common;
 
 with LSP.Ada_Completions.Generic_Assoc;
 with LSP.Ada_Completions.Generic_Assoc_Utils;
@@ -45,7 +45,8 @@ package body LSP.Ada_Completions.Parameters is
       return Libadalang.Analysis.Ada_Node'Class;
    function To_Node
      (C : Libadalang.Analysis.Call_Expr)
-      return Libadalang.Analysis.Ada_Node'Class is (C);
+      return Libadalang.Analysis.Ada_Node'Class
+   is (C);
 
    function Get_Call_Expr
      (Node : Libadalang.Analysis.Ada_Node'Class)
@@ -53,16 +54,14 @@ package body LSP.Ada_Completions.Parameters is
    --  From Node try to find a Call_Expr node, it will handle basic error
    --  recovery.
 
-   package Call_Expr_Completion is new
-     LSP.Ada_Completions.Generic_Assoc
-       (Element              => Libadalang.Analysis.Call_Expr,
-        Null_Element         => Libadalang.Analysis.No_Call_Expr,
-        Pretty_Print_Rule    => Libadalang.Common.Param_Assoc_Rule,
-        Get_Prefix_Node      => Get_Prefix_Node,
-        Search_Element       => Get_Call_Expr,
-        Get_Parameters       => Get_Parameters,
-        Get_Spec_Designators => Get_Spec_Call_Expr_Designators,
-        To_Node              => To_Node);
+   package Call_Expr_Completion is new LSP.Ada_Completions.Generic_Assoc
+     (Element              => Libadalang.Analysis.Call_Expr,
+      Null_Element         => Libadalang.Analysis.No_Call_Expr,
+      Get_Prefix_Node      => Get_Prefix_Node,
+      Search_Element       => Get_Call_Expr,
+      Get_Parameters       => Get_Parameters,
+      Get_Spec_Designators => Get_Spec_Call_Expr_Designators,
+      To_Node              => To_Node);
 
    function Get_Aggregate
      (N : Libadalang.Analysis.Ada_Node'Class)
@@ -82,18 +81,17 @@ package body LSP.Ada_Completions.Parameters is
       return Libadalang.Analysis.Ada_Node'Class;
    function To_Node
      (A : Libadalang.Analysis.Aggregate)
-      return Libadalang.Analysis.Ada_Node'Class is (A);
+      return Libadalang.Analysis.Ada_Node'Class
+   is (A);
 
-   package Aggregate_Completion is new
-     LSP.Ada_Completions.Generic_Assoc
-       (Element              => Libadalang.Analysis.Aggregate,
-        Null_Element         => Libadalang.Analysis.No_Aggregate,
-        Pretty_Print_Rule    => Libadalang.Common.Param_Assoc_Rule,
-        Get_Prefix_Node      => Get_Prefix_Node,
-        Search_Element       => Get_Aggregate,
-        Get_Parameters       => Get_Parameters,
-        Get_Spec_Designators => Get_Spec_Aggregate_Designators,
-        To_Node              => To_Node);
+   package Aggregate_Completion is new LSP.Ada_Completions.Generic_Assoc
+     (Element              => Libadalang.Analysis.Aggregate,
+      Null_Element         => Libadalang.Analysis.No_Aggregate,
+      Get_Prefix_Node      => Get_Prefix_Node,
+      Search_Element       => Get_Aggregate,
+      Get_Parameters       => Get_Parameters,
+      Get_Spec_Designators => Get_Spec_Aggregate_Designators,
+      To_Node              => To_Node);
 
    function Get_Generic_Package
      (N : Libadalang.Analysis.Ada_Node'Class)
@@ -113,24 +111,20 @@ package body LSP.Ada_Completions.Parameters is
       return Libadalang.Analysis.Ada_Node'Class;
    function To_Node
      (G : Libadalang.Analysis.Generic_Package_Instantiation)
-      return Libadalang.Analysis.Ada_Node'Class is (G);
+      return Libadalang.Analysis.Ada_Node'Class
+   is (G);
 
-   package Generic_Package_Completion is new
-     LSP.Ada_Completions.Generic_Assoc
-       (Element              =>
-           Libadalang.Analysis.Generic_Package_Instantiation,
-        Null_Element         =>
-           Libadalang.Analysis.No_Generic_Package_Instantiation,
-        --  GNATpp is having trouble formatting a LAL tree representing
-        --  Generic_Package_Instanciation_Rule
-        --  => retrieve the nested Assoc_List and format it as a function
-        --  call.
-        Pretty_Print_Rule    => Libadalang.Common.Param_Assoc_Rule,
-        Get_Prefix_Node      => Get_Prefix_Node,
-        Search_Element       => Get_Generic_Package,
-        Get_Parameters       => Get_Parameters,
-        Get_Spec_Designators => Get_Decl_Designators,
-        To_Node              => To_Node);
+   package Generic_Package_Completion is new LSP.Ada_Completions.Generic_Assoc
+     (Element              =>
+        Libadalang.Analysis.Generic_Package_Instantiation,
+      Null_Element         =>
+        Libadalang.Analysis.No_Generic_Package_Instantiation,
+      --  Format the generic associations as a function call.
+      Get_Prefix_Node      => Get_Prefix_Node,
+      Search_Element       => Get_Generic_Package,
+      Get_Parameters       => Get_Parameters,
+      Get_Spec_Designators => Get_Decl_Designators,
+      To_Node              => To_Node);
 
    --------------------
    -- Get_Parameters --
@@ -142,7 +136,8 @@ package body LSP.Ada_Completions.Parameters is
       return LSP.Ada_Completions.Generic_Assoc_Utils.Param_Vectors.Vector
    is
       Designator : Libadalang.Analysis.Ada_Node;
-      Res : LSP.Ada_Completions.Generic_Assoc_Utils.Param_Vectors.Vector;
+      Res        :
+        LSP.Ada_Completions.Generic_Assoc_Utils.Param_Vectors.Vector;
    begin
       Prefixed := False;
 
@@ -208,14 +203,15 @@ package body LSP.Ada_Completions.Parameters is
 
    begin
       for N of reverse Context.Find_All_Env_Elements (Name_Node) loop
-         if N.Kind in Ada_Basic_Subp_Decl
-           | Ada_Null_Subp_Decl_Range
-           | Ada_Expr_Function_Range
+         if N.Kind
+            in Ada_Basic_Subp_Decl
+             | Ada_Null_Subp_Decl_Range
+             | Ada_Expr_Function_Range
          then
             declare
                Assoc : LSP.Ada_Completions.Generic_Assoc_Utils.Assoc_Data;
-               Spec : constant Libadalang.Analysis.Base_Subp_Spec
-                 := N.As_Basic_Decl.P_Subp_Spec_Or_Null;
+               Spec  : constant Libadalang.Analysis.Base_Subp_Spec :=
+                 N.As_Basic_Decl.P_Subp_Spec_Or_Null;
             begin
                if Spec /= Libadalang.Analysis.No_Base_Subp_Spec then
                   Assoc.Title.Append ("Params of ");
@@ -357,8 +353,7 @@ package body LSP.Ada_Completions.Parameters is
 
       function Is_Discriminant
         (Component     : Defining_Name'Class;
-         Discriminants : Discriminant_Values_Array)
-         return Boolean;
+         Discriminants : Discriminant_Values_Array) return Boolean;
       --  Return True if Component is a bounded discriminants
 
       -------------------
@@ -372,20 +367,17 @@ package body LSP.Ada_Completions.Parameters is
       is
          Param_Ids  : constant Defining_Name_List :=
            (case Param.Kind is
-               when Ada_Component_Decl_Range =>
-                 As_Component_Decl (Param).F_Ids,
-               when Ada_Discriminant_Spec    =>
-                 As_Discriminant_Spec (Param).F_Ids,
-               when others                   =>
-                 No_Defining_Name_List);
+              when Ada_Component_Decl_Range => As_Component_Decl (Param).F_Ids,
+              when Ada_Discriminant_Spec    =>
+                As_Discriminant_Spec (Param).F_Ids,
+              when others                   => No_Defining_Name_List);
          Param_Type : constant Type_Expr :=
            (case Param.Kind is
-               when Ada_Component_Decl_Range =>
-                 As_Component_Decl (Param).
-                F_Component_Def.F_Type_Expr,
-               when Ada_Discriminant_Spec    =>
-                 As_Discriminant_Spec (Param).F_Type_Expr,
-               when others                   => No_Type_Expr);
+              when Ada_Component_Decl_Range =>
+                As_Component_Decl (Param).F_Component_Def.F_Type_Expr,
+              when Ada_Discriminant_Spec    =>
+                As_Discriminant_Spec (Param).F_Type_Expr,
+              when others                   => No_Type_Expr);
       begin
          for Id of Param_Ids loop
             --  Do nothing if this is a bounded discriminants
@@ -415,15 +407,14 @@ package body LSP.Ada_Completions.Parameters is
          Id : constant Libadalang.Analysis.Identifier'Class :=
            Discriminant (Disc);
 
-         function Is_Basic_Value
-           (L : Alternatives_List'Class) return Boolean;
+         function Is_Basic_Value (L : Alternatives_List'Class) return Boolean;
 
          --------------------
          -- Is_Basic_Value --
          --------------------
 
-         function Is_Basic_Value
-           (L : Alternatives_List'Class) return Boolean is
+         function Is_Basic_Value (L : Alternatives_List'Class) return Boolean
+         is
          begin
             if L.Children_Count = 1 then
                declare
@@ -434,11 +425,15 @@ package body LSP.Ada_Completions.Parameters is
                      when Ada_Bin_Op_Range | Ada_Others_Designator_Range =>
                         --  return a placeholder for "when X .. Y"
                         return False;
+
                      when Ada_Identifier_Range =>
                         --  return a placeholder for "when Z" with Z a type
                         return
-                          Value_Node.As_Identifier
-                            .P_Name_Designated_Type.Is_Null;
+                          Value_Node
+                            .As_Identifier
+                            .P_Name_Designated_Type
+                            .Is_Null;
+
                      when others =>
                         return True;
                   end case;
@@ -509,8 +504,7 @@ package body LSP.Ada_Completions.Parameters is
 
       function Is_Discriminant
         (Component     : Defining_Name'Class;
-         Discriminants : Discriminant_Values_Array)
-         return Boolean is
+         Discriminants : Discriminant_Values_Array) return Boolean is
       begin
          for Disc of Discriminants loop
             if Discriminant (Disc).Text = Component.Text then
@@ -527,9 +521,8 @@ package body LSP.Ada_Completions.Parameters is
          return Res;
       end if;
 
-      if Aggr_Type.Kind in Ada_Type_Decl
-        and then Aggr_Type.P_Is_Record_Type
-        --  P_Shapes can only be called on record types
+      if Aggr_Type.Kind in Ada_Type_Decl and then Aggr_Type.P_Is_Record_Type
+      --  P_Shapes can only be called on record types
       then
          declare
             Base_Type  : constant Base_Type_Decl :=
@@ -538,10 +531,11 @@ package body LSP.Ada_Completions.Parameters is
               not Base_Type.Is_Null and then Base_Type.P_Is_Private;
          begin
 
-            for Shape of reverse Aggr_Type.As_Type_Decl.P_Shapes
-              (Include_Discriminants => True,
-               --  This is mandatory to retrieve unbounded discriminants
-               Origin                => A)
+            for Shape of reverse
+              Aggr_Type.As_Type_Decl.P_Shapes
+                (Include_Discriminants => True,
+                 --  This is mandatory to retrieve unbounded discriminants
+                 Origin                => A)
             loop
                declare
                   Assoc         :
@@ -578,8 +572,9 @@ package body LSP.Ada_Completions.Parameters is
                      All_Components : constant Base_Formal_Param_Decl_Array :=
                        (if Is_Private
                         then Base_Type.P_Discriminants_List & Components
-                        --  This union can have duplicates: add the parent
-                        --  discriminants first
+                          --  This union can have duplicates: add the parent
+                          --  discriminants first
+
                         else Components);
                   begin
                      for Comp of All_Components loop
@@ -601,8 +596,7 @@ package body LSP.Ada_Completions.Parameters is
 
    function Get_Generic_Package
      (N : Libadalang.Analysis.Ada_Node'Class)
-      return Libadalang.Analysis.Generic_Package_Instantiation
-   is
+      return Libadalang.Analysis.Generic_Package_Instantiation is
    begin
       if N.Is_Null then
          return No_Generic_Package_Instantiation;
@@ -633,7 +627,8 @@ package body LSP.Ada_Completions.Parameters is
    is
       use Langkit_Support.Slocs;
       Designator : Libadalang.Analysis.Ada_Node;
-      Res : LSP.Ada_Completions.Generic_Assoc_Utils.Param_Vectors.Vector;
+      Res        :
+        LSP.Ada_Completions.Generic_Assoc_Utils.Param_Vectors.Vector;
    begin
       Prefixed := False;
 
@@ -674,8 +669,8 @@ package body LSP.Ada_Completions.Parameters is
          if N.Kind in Ada_Generic_Package_Decl_Range then
             declare
                Assoc : LSP.Ada_Completions.Generic_Assoc_Utils.Assoc_Data;
-               Decl  : constant Libadalang.Analysis.Generic_Package_Decl
-                 := N.As_Generic_Package_Decl;
+               Decl  : constant Libadalang.Analysis.Generic_Package_Decl :=
+                 N.As_Generic_Package_Decl;
             begin
                Assoc.Title.Append ("Params of ");
                Assoc.Title.Append
@@ -691,7 +686,11 @@ package body LSP.Ada_Completions.Parameters is
                           Gen_Formal.F_Decl.P_Defining_Name.F_Name;
                      begin
                         Assoc.Param_Types.Include
-                          (Gen_Formal.F_Decl.P_Defining_Name.F_Name.As_Ada_Node,
+                          (Gen_Formal
+                             .F_Decl
+                             .P_Defining_Name
+                             .F_Name
+                             .As_Ada_Node,
                            (Node     => Gen_Formal.As_Ada_Node,
                             Is_Value => False));
                         Assoc.Param_Vector.Append (Param_Name.As_Ada_Node);
@@ -768,7 +767,9 @@ package body LSP.Ada_Completions.Parameters is
       Count        : Natural := 0;
       Unsorted_Res : LSP.Structures.CompletionItem_Vector;
    begin
-      Result := (Ada_Completions.Completion_List, others => <>);
+      Result :=
+        (Ada_Completions.Completion_List,
+         others => <>);
 
       Call_Expr_Completion.Propose_Completion
         (Self         => Self,
@@ -804,7 +805,9 @@ package body LSP.Ada_Completions.Parameters is
             Unsort_Item.sortText.Append ('+');
             Unsort_Item.sortText.Append
               (VSS.Strings.Conversions.To_Virtual_String
-                 (GNATCOLL.Utils.Image (Count, Min_Width => Min_Width)));
+                 (GNATCOLL.Utils.Image
+                    (Count,
+                     Min_Width => Min_Width)));
             Result.Completion_List.Append (Unsort_Item);
             Count := Count + 1;
          end loop;
@@ -834,11 +837,11 @@ package body LSP.Ada_Completions.Parameters is
       begin
          if not Call_Node.Is_Null then
             declare
-               Name_Node  : constant Libadalang.Analysis.Name :=
+               Name_Node : constant Libadalang.Analysis.Name :=
                  Call_Node.As_Call_Expr.F_Name;
             begin
                if not Name_Node.P_Name_Designated_Type.Is_Null
-               --  Do we have the previous signatures?
+                 --  Do we have the previous signatures?
                  and then Prev_Signatures.Is_Set
                  and then Prev_Signatures.Value.activeSignatureHelp.Is_Set
                then
@@ -854,8 +857,8 @@ package body LSP.Ada_Completions.Parameters is
         and then Prev_Signatures.Value.isRetrigger
         and then Prev_Signatures.Value.activeSignatureHelp.Is_Set
         and then
-          (Prev_Signatures.Value.triggerKind /=
-             LSP.Enumerations.TriggerCharacter
+          (Prev_Signatures.Value.triggerKind
+           /= LSP.Enumerations.TriggerCharacter
            --  Adding a ',' will not add new results only filter the previous
            or else Prev_Signatures.Value.triggerCharacter = ",")
       then
@@ -885,10 +888,18 @@ package body LSP.Ada_Completions.Parameters is
          Prev_Signatures => Filter_Signatures,
          Res             => Res);
 
-      if not Res.activeSignature.Is_Set or else Res.activeSignature.Value + 1 not in Res.signatures.First_Index .. Res.signatures.Last_Index then
-         Res.activeSignature := (Is_Set => True, Value => 0);
+      if not Res.activeSignature.Is_Set
+        or else
+          Res.activeSignature.Value + 1
+          not in Res.signatures.First_Index .. Res.signatures.Last_Index
+      then
+         Res.activeSignature :=
+           (Is_Set => True,
+            Value  => 0);
       else
-         Res.activeParameter := Res.signatures.Element (Res.activeSignature.Value + 1).activeParameter;
+         Res.activeParameter :=
+           Res.signatures.Element (Res.activeSignature.Value + 1)
+             .activeParameter;
       end if;
       --  Vector index start at 1
    end Propose_Signatures;
@@ -903,8 +914,7 @@ package body LSP.Ada_Completions.Parameters is
    is
       Cur_Node : Ada_Node := Node.As_Ada_Node;
    begin
-      if not Cur_Node.Is_Null
-        and then Cur_Node.Kind in Ada_Error_Stmt_Range
+      if not Cur_Node.Is_Null and then Cur_Node.Kind in Ada_Error_Stmt_Range
       then
          --  In case of Error_Stmt, find the nearest previous sibling
          --  which is not also an Error_Stmt
@@ -916,8 +926,7 @@ package body LSP.Ada_Completions.Parameters is
 
          --  Find the nearest Call_Expr node in the children
          if not Cur_Node.Is_Null then
-            for Child_Node of Cur_Node.Children
-              when not Child_Node.Is_Null
+            for Child_Node of Cur_Node.Children when not Child_Node.Is_Null
             loop
                if Child_Node.Kind in Ada_Call_Expr_Range then
                   Cur_Node := Child_Node;

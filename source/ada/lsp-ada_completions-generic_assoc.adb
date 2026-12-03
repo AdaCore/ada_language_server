@@ -299,7 +299,8 @@ package body LSP.Ada_Completions.Generic_Assoc is
                            Snippet.Append
                              (VSS.Strings.Conversions.To_Virtual_String
                                 (GNATCOLL.Utils.Image
-                                   (Snippet_Index, Min_Width => 1)));
+                                   (Snippet_Index,
+                                    Min_Width => 1)));
                            if not Type_Text.Is_Empty then
                               Snippet.Append (":");
                               Snippet.Append (Type_Text);
@@ -316,7 +317,8 @@ package body LSP.Ada_Completions.Generic_Assoc is
                            Snippet.Append
                              (VSS.Strings.Conversions.To_Virtual_String
                                 (GNATCOLL.Utils.Image
-                                   (Snippet_Index, Min_Width => 1)));
+                                   (Snippet_Index,
+                                    Min_Width => 1)));
                            Snippet.Append (":");
                            Snippet.Append (Name);
                            if not Type_Text.Is_Empty then
@@ -384,7 +386,6 @@ package body LSP.Ada_Completions.Generic_Assoc is
                      --  "column = offset - 1"
                      Offset   => Integer (Column) - 1,
                      Span     => Prefix_Span,
-                     Rule     => Pretty_Print_Rule,
                      Result   => Item);
                   Unsorted_Res.Append (Item);
                end;
@@ -401,7 +402,10 @@ package body LSP.Ada_Completions.Generic_Assoc is
         Self.Document.To_A_Range
           (Langkit_Support.Slocs.Make_Range
              (Langkit_Support.Slocs.Start_Sloc
-                (Get_Prefix_Node (Elem_Node, Column => Column).Sloc_Range),
+                (Get_Prefix_Node
+                   (Elem_Node,
+                    Column => Column)
+                   .Sloc_Range),
               Sloc));
       Prefix := Self.Document.Slice (Prefix_Span);
 
@@ -409,7 +413,12 @@ package body LSP.Ada_Completions.Generic_Assoc is
       Using_Name := Has_Designator (Unnamed_Params);
 
       if Token_Kind = Ada_Whitespace then
-         Token_Kind := Kind (Data (Previous (Token, Exclude_Trivia => True)));
+         Token_Kind :=
+           Kind
+             (Data
+                (Previous
+                   (Token,
+                    Exclude_Trivia => True)));
 
       elsif Token_Kind = Ada_Comma then
          Whitespace_Prefix.Append (" ");
@@ -421,7 +430,9 @@ package body LSP.Ada_Completions.Generic_Assoc is
       begin
          for Spec of
            Get_Spec_Designators
-             (E => Elem_Node, Context => Self.Context, For_Signature => False)
+             (E             => Elem_Node,
+              Context       => Self.Context,
+              For_Signature => False)
          loop
             --  Too many params to match Spec
             if Natural (Spec.Param_Vector.Length) > Natural (Parameters.Length)
@@ -569,7 +580,8 @@ package body LSP.Ada_Completions.Generic_Assoc is
                      Signature : LSP.Structures.SignatureInformation := S;
                   begin
                      Signature.activeParameter :=
-                       (Is_Set => True, Value => Active_Position);
+                       (Is_Set => True,
+                        Value  => Active_Position);
                      Res.signatures.Append (Signature);
                   end;
                elsif Index = Prev_Active then
@@ -586,7 +598,9 @@ package body LSP.Ada_Completions.Generic_Assoc is
       end if;
 
       Res.signatures.Clear;
-      Res.activeParameter := (Is_Set => True, Value => 0);
+      Res.activeParameter :=
+        (Is_Set => True,
+         Value  => 0);
       Parameters := Get_Parameters (Elem_Node, Prefixed);
 
       Find_Cursor_Position
@@ -617,7 +631,9 @@ package body LSP.Ada_Completions.Generic_Assoc is
       else
          for Spec of
            Get_Spec_Designators
-             (E => Elem_Node, Context => Context, For_Signature => True)
+             (E             => Elem_Node,
+              Context       => Context,
+              For_Signature => True)
          loop
             if
               --  Enough params in Spec
@@ -654,7 +670,9 @@ package body LSP.Ada_Completions.Generic_Assoc is
       if not Res.activeSignature.Is_Set
         or else (Res.activeSignature.Value = 0 and then Prev_Active /= 0)
       then
-         Res.activeSignature := (Is_Set => True, Value => Prev_Active);
+         Res.activeSignature :=
+           (Is_Set => True,
+            Value  => Prev_Active);
       end if;
    end Propose_Signatures;
 
@@ -804,7 +822,10 @@ package body LSP.Ada_Completions.Generic_Assoc is
              (Is_Trivia (Token)
               or else Cursor <= Start_Sloc (Sloc_Range (Data (Token))))
          then
-            Token := Previous (Token, Exclude_Trivia => True);
+            Token :=
+              Previous
+                (Token,
+                 Exclude_Trivia => True);
          end if;
 
          After_Comma :=

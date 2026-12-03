@@ -31,6 +31,18 @@ with VSS.Strings;
 
 package LSP.Ada_Handlers.Formatting is
 
+   procedure Format_Snippet
+     (Context   : LSP.Ada_Contexts.Context;
+      URI       : LSP.Structures.DocumentUri;
+      Text      : VSS.Strings.Virtual_String;
+      Offset    : Natural;
+      Formatted : out VSS.Strings.Virtual_String;
+      Success   : out Boolean);
+   --  Format a call or aggregate independently of the source document.
+   --  Use URI for source-specific formatting options and Offset for the
+   --  indentation of continuation lines. Preserve snippet placeholders.
+   --  On failure, Success is False and the caller should keep the original.
+
    procedure Format
      (Context  : LSP.Ada_Contexts.Context;
       Document : not null LSP.Ada_Documents.Document_Access;
@@ -49,7 +61,7 @@ package LSP.Ada_Handlers.Formatting is
       Success  : out Boolean;
       Response : out LSP.Structures.TextEdit_Vector;
       Error    : out LSP.Errors.ResponseError)
-        with Pre => not LSP.Utils.Is_Empty_Range (Span);
+   with Pre => not LSP.Utils.Is_Empty_Range (Span);
    --  Format the text of the given document in the given range (span).
    --  When Narrow, restrict the edits to only affect the lines in Span.
 

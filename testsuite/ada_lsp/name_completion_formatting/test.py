@@ -56,6 +56,7 @@ async def check_completions(
     cases = [
         ("   Long_N;", "Long_Name", 3, 6, 8),
         ("   Small_N;", "Small_Name", 3, 7, 2),
+        ("   Foob;", "Foobar_1", 3, 4, 2),
         ("   No_Ar;", "No_Args", 3, 5, 0),
         ("   Val;", "Value", 3, 3, 0),
         ("   Ops.Long_N;", "Long_Name", 7, 6, 8),
@@ -86,10 +87,10 @@ async def check_completions(
             Range(Position(line, column), Position(line, column + length)),
         )
         text = item.text_edit.new_text
-        assert text.startswith(label)
+        assert text.startswith(label), text
         assert text.endswith(")$0")
-        # Restore the original hints after formatting with fake identifiers.
-        assert "foobar_" not in text.lower()
+        # Temporary identifiers must not leak into the parameter list.
+        assert "foobar_" not in text[len(label) :].lower()
         assert text.count("${") == count
         assert "out Integer}" in text
         assert "in out Integer}" in text

@@ -28,43 +28,45 @@ generic
    Null_Element : Element;
    --  For example No_Ada_Node
 
-   with function Search_Element
-     (Node : Libadalang.Analysis.Ada_Node'Class) return Element;
+   with
+     function Search_Element
+       (Node : Libadalang.Analysis.Ada_Node'Class) return Element;
    --  Using Node tries to find an Element in the Tree by doing basic
    --  error recovery.
    --  Return Null_Element if there is no such Element.
 
-   with function Get_Parameters
-     (E        : Element;
-      Prefixed : out Boolean)
-      return LSP.Ada_Completions.Generic_Assoc_Utils.Param_Vectors.Vector;
+   with
+     function Get_Parameters
+       (E        : Element;
+        Prefixed : out Boolean)
+        return LSP.Ada_Completions.Generic_Assoc_Utils.Param_Vectors.Vector;
    --  Compute the list of parameters in E.
    --  Prefixed indicates if we are prefixed by a parameter.
 
-   with function Get_Spec_Designators
-     (E             : Element;
-      Context       : not null LSP.Ada_Context_Sets.Context_Access;
-      For_Signature : Boolean)
-      return LSP.Ada_Completions.Generic_Assoc_Utils.Assoc_Data_Lists.List;
+   with
+     function Get_Spec_Designators
+       (E             : Element;
+        Context       : not null LSP.Ada_Context_Sets.Context_Access;
+        For_Signature : Boolean)
+        return LSP.Ada_Completions.Generic_Assoc_Utils.Assoc_Data_Lists.List;
    --  Return all the specs matching E
    --  When For_Signature, modify the data for signature
    --  For example: completion requires the missing parameters but signature
    --  requires all parameters
 
-   Pretty_Print_Rule : Libadalang.Common.Grammar_Rule;
-   --  Rule used to pretty print the completion item
-
-   with function Get_Prefix_Node
-     (E      : Element;
-      Column : out Langkit_Support.Slocs.Column_Number)
-      return Libadalang.Analysis.Ada_Node'Class;
-   --  Get the node needed to match Pretty_Print_Rule
+   with
+     function Get_Prefix_Node
+       (E      : Element;
+        Column : out Langkit_Support.Slocs.Column_Number)
+        return Libadalang.Analysis.Ada_Node'Class;
+   --  Get the node that starts the completion prefix
    --  Column represent the block indentation level
 
-   with function To_Node
-     (E : Element) return Libadalang.Analysis.Ada_Node'Class;
+   with
+     function To_Node (E : Element) return Libadalang.Analysis.Ada_Node'Class;
 
-package LSP.Ada_Completions.Generic_Assoc is
+package LSP.Ada_Completions.Generic_Assoc
+is
    procedure Propose_Completion
      (Self         :
         LSP.Ada_Completions.Parameters.Parameter_Completion_Provider;
