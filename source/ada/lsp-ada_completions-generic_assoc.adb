@@ -15,14 +15,13 @@
 -- of the license.                                                          --
 ------------------------------------------------------------------------------
 
-with GNATCOLL.Utils;
 with GNATCOLL.Traces;
 with Laltools.Common;
 with LSP.Ada_Documentation;
 with LSP.Enumerations;
 with LSP.Utils;
 with VSS.Strings.Character_Iterators;
-with VSS.Strings.Conversions;
+with VSS.String_Vectors;
 with VSS.Transformers.Caseless;
 with VSS.Unicode;
 
@@ -219,7 +218,9 @@ package body LSP.Ada_Completions.Generic_Assoc is
          Snippet_Prefix    : VSS.Strings.Virtual_String;
          Completion_Prefix : VSS.Strings.Virtual_String)
       is
-         Params_Snippet     : VSS.Strings.Virtual_String;
+         use type VSS.Strings.Virtual_String;
+
+         Param_Snippets     : VSS.String_Vectors.Virtual_String_Vector;
          Snippet_Index      : Integer := Integer (Spec_Designators.Length);
          Use_Named_Notation : constant Boolean :=
            Using_Name
@@ -285,51 +286,31 @@ package body LSP.Ada_Completions.Generic_Assoc is
                      end if;
 
                      if Use_Named_Notation then
-                        --  If Type_Text : "Name => ${idx:Type}"
-                        --  Else: "Name => $idx"
                         Snippet.Append (Name);
                         Snippet.Append (" => ");
-                        if Param_Types (Desg).Is_Value then
-                           Snippet.Append (Type_Text);
-                        else
-                           Snippet.Append ("$");
-                           if not Type_Text.Is_Empty then
-                              Snippet.Append ("{");
-                           end if;
-                           Snippet.Append
-                             (VSS.Strings.Conversions.To_Virtual_String
-                                (GNATCOLL.Utils.Image
-                                   (Snippet_Index,
-                                    Min_Width => 1)));
-                           if not Type_Text.Is_Empty then
-                              Snippet.Append (":");
-                              Snippet.Append (Type_Text);
-                              Snippet.Append ("}");
-                           end if;
-                        end if;
-                     else
-                        --  If Type_Text : "${idx:Name : Type}"
-                        --  Else: "${idx:Name}"
-                        if Param_Types (Desg).Is_Value then
-                           Snippet.Append (Type_Text);
-                        else
-                           Snippet.Append ("${");
-                           Snippet.Append
-                             (VSS.Strings.Conversions.To_Virtual_String
-                                (GNATCOLL.Utils.Image
-                                   (Snippet_Index,
-                                    Min_Width => 1)));
-                           Snippet.Append (":");
-                           Snippet.Append (Name);
-                           if not Type_Text.Is_Empty then
-                              Snippet.Append (" : ");
-                              Snippet.Append (Type_Text);
-                           end if;
-                           Snippet.Append ("}");
-                        end if;
                      end if;
-                     Snippet.Append (", ");
-                     Params_Snippet.Prepend (Snippet);
+
+                     if Param_Types (Desg).Is_Value then
+                        Snippet.Append (Type_Text);
+
+                     else
+                        declare
+                           Hint : VSS.Strings.Virtual_String := Type_Text;
+                        begin
+                           if not Use_Named_Notation then
+                              Hint := Name;
+
+                              if not Type_Text.Is_Empty then
+                                 Hint.Append (" : " & Type_Text);
+                              end if;
+                           end if;
+
+                           Snippet.Append
+                             (Snippet_Placeholder (Snippet_Index, Hint));
+                        end;
+                     end if;
+
+                     Param_Snippets.Prepend (Snippet);
                   end if;
                   Snippet_Index := Snippet_Index - 1;
                end;
@@ -339,37 +320,20 @@ package body LSP.Ada_Completions.Generic_Assoc is
             end loop;
 
             --  If the string is empty => nothing to do
-            if not Params_Snippet.Is_Empty
+            if not Param_Snippets.Is_Empty
               and then Token_Kind in Ada_Par_Open | Ada_Comma
             then
-               declare
-                  Last    :
-                    VSS.Strings.Character_Iterators.Character_Iterator :=
-                      Params_Snippet.At_Last_Character;
-                  Success : Boolean
-                  with Unreferenced;
-
-               begin
-                  --  Remove the last 2 characters which are ", " and
-                  --  replace it by ")" and the final tab stop
-                  Success := Last.Backward;
-                  Success := Last.Backward;
-
-                  Params_Snippet :=
-                    Params_Snippet.Slice
-                      (Params_Snippet.At_First_Character, Last);
-                  Params_Snippet.Append (")$0");
-               end;
-
-               Params_Snippet.Prepend (Snippet_Prefix);
-
                declare
                   Item : LSP.Structures.CompletionItem;
                begin
                   Item.label := Title;
                   Item.insertTextFormat := (True, LSP.Enumerations.Snippet);
-                  Item.insertText.Append (Whitespace_Prefix);
-                  Item.insertText.Append (Params_Snippet);
+                  Item.insertText :=
+                    Finish_Snippet
+                      (Whitespace_Prefix
+                       & Snippet_Prefix
+                       & Param_Snippets.Join (", ")
+                       & ")");
                   Item.kind := (True, LSP.Enumerations.Snippet);
 
                   LSP.Ada_Completions.Set_Completion_Item_Documentation
@@ -387,6 +351,7 @@ package body LSP.Ada_Completions.Generic_Assoc is
                      Offset   => Integer (Column) - 1,
                      Span     => Prefix_Span,
                      Result   => Item);
+
                   Unsorted_Res.Append (Item);
                end;
             end if;

@@ -18,7 +18,7 @@
 with Ada.Containers.Hashed_Sets;
 
 with VSS.Characters.Latin;
-with VSS.Strings.Character_Iterators;
+with VSS.String_Vectors;
 with VSS.Strings.Conversions;
 with VSS.Strings.Formatters.Integers;
 with VSS.Strings.Formatters.Strings;
@@ -33,11 +33,43 @@ with LSP.Ada_Documents;
 with LSP.Ada_Handlers.Formatting;
 with LSP.Ada_Handlers.Refactor.Auto_Import;
 with LSP.Enumerations;
-with LSP.Formatters.Texts;
 with LSP.Structures.LSPAny_Vectors;
 with LSP.Utils;
 
 package body LSP.Ada_Completions is
+
+   -------------------------
+   -- Snippet_Placeholder --
+   -------------------------
+
+   function Snippet_Placeholder
+     (Number : Positive;
+      Text   : VSS.Strings.Virtual_String) return VSS.Strings.Virtual_String
+   is
+      Bare         : constant VSS.Strings.Templates.Virtual_String_Template :=
+        "${}";
+      With_Default : constant VSS.Strings.Templates.Virtual_String_Template :=
+        "${{{}:{}}";
+      --  VSS template braces are escaped here. The result is ${n:default}.
+   begin
+      if Text.Is_Empty then
+         return Bare.Format (VSS.Strings.Formatters.Integers.Image (Number));
+
+      else
+         return
+           With_Default.Format
+             (VSS.Strings.Formatters.Integers.Image (Number),
+              VSS.Strings.Formatters.Strings.Image (Text));
+      end if;
+   end Snippet_Placeholder;
+
+   --------------------
+   -- Finish_Snippet --
+   --------------------
+
+   function Finish_Snippet
+     (Text : VSS.Strings.Virtual_String) return VSS.Strings.Virtual_String
+   is (Text & "$0");
 
    function To_Completion_Kind
      (K : LSP.Enumerations.SymbolKind)
@@ -207,8 +239,8 @@ package body LSP.Ada_Completions is
       end if;
 
       declare
-         Insert_Text : VSS.Strings.Virtual_String := Label;
-         All_Params  : constant Libadalang.Analysis.Param_Spec_Array :=
+         Param_Snippets : VSS.String_Vectors.Virtual_String_Vector;
+         All_Params     : constant Libadalang.Analysis.Param_Spec_Array :=
            Subp_Spec_Node.P_Params;
 
          Params : constant Libadalang.Analysis.Param_Spec_Array :=
@@ -231,8 +263,6 @@ package body LSP.Ada_Completions is
               (Is_Set => True,
                Value  => LSP.Enumerations.Snippet);
 
-            Insert_Text.Append (" (");
-
             --  Compute number of params to know if named notation should be
             --  used.
 
@@ -252,71 +282,31 @@ package body LSP.Ada_Completions is
                      Mode_Text : constant Langkit_Support.Text.Text_Type :=
                        (if Mode /= "" then Mode & " " else "");
 
-                     Named_Template      :
-                       constant VSS
-                                  .Strings
-                                  .Templates
-                                  .Virtual_String_Template :=
-                         "{} => ${{{}:{}{}}, ";
-                     Positional_Template :
-                       constant VSS
-                                  .Strings
-                                  .Templates
-                                  .Virtual_String_Template :=
-                         "${{{}:{} : {}{}}, ";
-                     Text                : VSS.Strings.Virtual_String;
+                     Hint : VSS.Strings.Virtual_String :=
+                       VSS.Strings.To_Virtual_String (Mode_Text)
+                       & VSS.Strings.To_Virtual_String
+                           (Param.F_Type_Expr.Text);
+                     Text : VSS.Strings.Virtual_String;
 
                   begin
                      if Use_Named_Notation then
                         Text :=
-                          Named_Template.Format
-                            (LSP.Formatters.Texts.Image (Id.Text),
-                             VSS.Strings.Formatters.Integers.Image (Idx),
-                             LSP.Formatters.Texts.Image (Mode_Text),
-                             LSP.Formatters.Texts.Image
-                               (Param.F_Type_Expr.Text));
+                          VSS.Strings.To_Virtual_String (Id.Text) & " => ";
 
                      else
-                        Text :=
-                          Positional_Template.Format
-                            (VSS.Strings.Formatters.Integers.Image (Idx),
-                             LSP.Formatters.Texts.Image (Id.Text),
-                             LSP.Formatters.Texts.Image (Mode_Text),
-                             LSP.Formatters.Texts.Image
-                               (Param.F_Type_Expr.Text));
+                        Hint.Prepend
+                          (VSS.Strings.To_Virtual_String (Id.Text) & " : ");
                      end if;
 
-                     Insert_Text.Append (Text);
+                     Text.Append (Snippet_Placeholder (Idx, Hint));
+                     Param_Snippets.Append (Text);
                      Idx := Idx + 1;
                   end;
                end loop;
             end loop;
 
-            --  Remove the ", " substring that has been appended in the last
-            --  loop iteration.
-
-            declare
-               First   :
-                 constant VSS.Strings.Character_Iterators.Character_Iterator :=
-                   Insert_Text.At_First_Character;
-               Last    : VSS.Strings.Character_Iterators.Character_Iterator :=
-                 Insert_Text.At_Last_Character;
-               Success : Boolean
-               with Unreferenced;
-
-            begin
-               Success := Last.Backward;
-               Success := Last.Backward;
-
-               Insert_Text := Insert_Text.Slice (First, Last);
-               --  ??? May be replaced by "Head" like procedure when it will be
-               --  implemented.
-            end;
-
-            --  Insert '$0' (i.e: the final tab stop) at the end.
-            Insert_Text.Append (")$0");
-
-            Item.insertText := Insert_Text;
+            Item.insertText :=
+              Finish_Snippet (Label & " (" & Param_Snippets.Join (", ") & ")");
          end if;
       end;
 

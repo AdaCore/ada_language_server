@@ -135,6 +135,15 @@ package LSP.Ada_Completions is
    --  Has_Label_Details_Support is True when the client supports
    --  labelDetails, which are displayed next to the completion item labels.
 
+   function Snippet_Placeholder
+     (Number : Positive;
+      Text   : VSS.Strings.Virtual_String) return VSS.Strings.Virtual_String;
+   --  Build ${Number:Text}, or a bare $Number when Text is empty.
+
+   function Finish_Snippet
+     (Text : VSS.Strings.Virtual_String) return VSS.Strings.Virtual_String;
+   --  Append the final $0 tab stop after the complete call or aggregate.
+
    procedure Pretty_Print_Snippet
      (Context  : LSP.Ada_Contexts.Context;
       Document : LSP.Ada_Documents.Document;

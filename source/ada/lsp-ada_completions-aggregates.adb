@@ -20,7 +20,6 @@ with LSP.Ada_Documentation;
 with LSP.Ada_Handlers.Format_Range_Commands;
 with LSP.Enumerations;
 with LSP.Utils;
-with VSS.String_Vectors;
 with VSS.Strings.Character_Iterators;
 with VSS.Strings.Formatters.Integers;
 with VSS.Strings.Formatters.Strings;
@@ -29,14 +28,12 @@ with VSS.Strings.Templates;
 package body LSP.Ada_Completions.Aggregates is
 
    type Code_Snippet is tagged limited record
-      Plain_Text   : VSS.String_Vectors.Virtual_String_Vector := [""];
-      --  Complete plain text of the code snippet as vector of lines
-      Coded_Text   : VSS.String_Vectors.Virtual_String_Vector := [""];
+      Plain_Text   : VSS.Strings.Virtual_String;
+      --  Plain text used for labels and documentation.
+      Coded_Text   : VSS.Strings.Virtual_String;
       --  The same, but with placeholders encoded (like `${3:Foo}`)
       Placeholders : Natural := 0;
-      --  Total number of lines in Text
-      Indent       : VSS.Strings.Character_Count := 0;
-      --  Current indent in characters
+      --  Number of placeholders, including those in nested aggregates.
    end record;
 
    procedure Append_Token
@@ -79,8 +76,8 @@ package body LSP.Ada_Completions.Aggregates is
      (Self         : Code_Snippet'Class;
       Use_Snippets : Boolean) return VSS.Strings.Virtual_String
    is (if Use_Snippets
-       then Self.Coded_Text.Join_Lines (VSS.Strings.LF, False)
-       else Self.Plain_Text.Join_Lines (VSS.Strings.LF, False));
+       then Finish_Snippet (Self.Coded_Text)
+       else Self.Plain_Text);
 
    procedure Create_Code_Snippet
      (Aggregate      : Libadalang.Analysis.Aggregate;
@@ -124,10 +121,6 @@ package body LSP.Ada_Completions.Aggregates is
             --  This is mandatory to retrieve unbounded discriminants
             Origin                => Origin)
        else []);
-
-   Placeholder_Template :
-     constant VSS.Strings.Templates.Virtual_String_Template := "{}${{{}:{}}";
-   --  Like `[indent]${3:Foo}` with the first `{` escaped
 
    Sort_Text_Template :
      constant VSS.Strings.Templates.Virtual_String_Template := "*{}";
@@ -193,31 +186,11 @@ package body LSP.Ada_Completions.Aggregates is
 
    procedure Append_Placeholder_Token
      (Self : in out Code_Snippet'Class;
-      Text : VSS.Strings.Virtual_String)
-   is
-      use VSS.Strings;
-
-      Plain_Prefix : constant VSS.Strings.Virtual_String :=
-        (if Self.Plain_Text.Length = 1
-           or else not Self.Plain_Text.Last_Element.Is_Empty
-         then Self.Plain_Text.Last_Element
-         else Self.Indent * ' ');
-
-      Coded_Prefix : constant VSS.Strings.Virtual_String :=
-        (if Self.Coded_Text.Length = 1
-           or else not Self.Coded_Text.Last_Element.Is_Empty
-         then Self.Coded_Text.Last_Element
-         else Self.Indent * ' ');
+      Text : VSS.Strings.Virtual_String) is
    begin
       Self.Placeholders := @ + 1;
-      Self.Plain_Text.Replace
-        (Self.Plain_Text.Last_Index, Plain_Prefix & Text);
-      Self.Coded_Text.Replace
-        (Self.Coded_Text.Last_Index,
-         Placeholder_Template.Format
-           (VSS.Strings.Formatters.Strings.Image (Coded_Prefix),
-            VSS.Strings.Formatters.Integers.Image (Self.Placeholders),
-            VSS.Strings.Formatters.Strings.Image (Text)));
+      Self.Plain_Text.Append (Text);
+      Self.Coded_Text.Append (Snippet_Placeholder (Self.Placeholders, Text));
    end Append_Placeholder_Token;
 
    -----------------------------
@@ -294,26 +267,10 @@ package body LSP.Ada_Completions.Aggregates is
 
    procedure Append_Token
      (Self : in out Code_Snippet'Class;
-      Text : VSS.Strings.Virtual_String)
-   is
-      use type VSS.Strings.Virtual_String;
-
-      Plain_Line : constant VSS.Strings.Virtual_String :=
-        (if Self.Plain_Text.Length = 1
-           or else not Self.Plain_Text.Last_Element.Is_Empty
-         then Self.Plain_Text.Last_Element
-         else Self.Indent * ' ')
-        & Text;
-
-      Coded_Line : constant VSS.Strings.Virtual_String :=
-        (if Self.Coded_Text.Length = 1
-           or else not Self.Coded_Text.Last_Element.Is_Empty
-         then Self.Coded_Text.Last_Element
-         else Self.Indent * ' ')
-        & Text;
+      Text : VSS.Strings.Virtual_String) is
    begin
-      Self.Plain_Text.Replace (Self.Plain_Text.Last_Index, Plain_Line);
-      Self.Coded_Text.Replace (Self.Coded_Text.Last_Index, Coded_Line);
+      Self.Plain_Text.Append (Text);
+      Self.Coded_Text.Append (Text);
    end Append_Token;
 
    ------------------
@@ -396,9 +353,6 @@ package body LSP.Ada_Completions.Aggregates is
       Level          : Natural;
       Result         : out Code_Snippet'Class) is
    begin
-      Result.Indent :=
-        VSS.Strings.Character_Count (Aggregate.Sloc_Range.Start_Column);
-
       Result.Append_Value (Aggregate, Aggregate_Type, Level);
    end Create_Code_Snippet;
 
@@ -412,9 +366,6 @@ package body LSP.Ada_Completions.Aggregates is
       Base_Type : Libadalang.Analysis.Base_Type_Decl;
       Result    : out Code_Snippet'Class) is
    begin
-      Result.Indent :=
-        VSS.Strings.Character_Count (Aggregate.Sloc_Range.Start_Column);
-
       Result.Append_Record_Aggregate (Aggregate, Shape, Base_Type);
    end Create_Code_Snippet;
 
