@@ -45,7 +45,8 @@ package LSP.Ada_Configurations is
    --               affecting lines outside of the selected lines.
 
    function Needs_Reload
-     (Self : Configuration; Other : Configuration'Class) return Boolean;
+     (Self  : Configuration;
+      Other : Configuration'Class) return Boolean;
    --  Compare the given configurations and return whether or not a project
    --  reload is needed.
    --
@@ -59,7 +60,8 @@ package LSP.Ada_Configurations is
    --  order of scenario variables doesn't trigger a reload, which is nice.
 
    function Needs_Semantic_Diagnostics_Refresh
-     (Self : Configuration; Other : Configuration'Class) return Boolean;
+     (Self  : Configuration;
+      Other : Configuration'Class) return Boolean;
    --  Compare the given configurations and return whether or not semantic
    --  diagnostics need to be refreshed.
    --  This is used to determine whether or not to enqueue semantic diagnostics
@@ -160,8 +162,7 @@ package LSP.Ada_Configurations is
    --  True if we should use snippets for completion (e.g:
    --  subprogram calls).
 
-   function Insert_With_Clauses
-     (Self : Configuration'Class) return Boolean;
+   function Insert_With_Clauses (Self : Configuration'Class) return Boolean;
    --  True if completion is allowed to insert automatically with-clauses for
    --  invisible symbols.
 
@@ -184,15 +185,17 @@ package LSP.Ada_Configurations is
    --  URIs from client should match file names reported by LAL and
    --  GNATCOLL.Project.
 
-   function Documentation_Style (Self : Configuration'Class)
-     return GNATdoc.Comments.Options.Documentation_Style;
+   function Documentation_Style
+     (Self : Configuration'Class)
+      return GNATdoc.Comments.Options.Documentation_Style;
 
-   function Display_Method_Ancestry_Policy (Self : Configuration'Class)
-     return LSP.Enumerations.AlsDisplayMethodAncestryOnNavigationPolicy;
+   function Display_Method_Ancestry_Policy
+     (Self : Configuration'Class)
+      return LSP.Enumerations.AlsDisplayMethodAncestryOnNavigationPolicy;
 
    function Build_Path
-     (Self : Configuration'Class; File : GPR2.Path_Name.Object)
-      return GPR2.Path_Name.Object;
+     (Self : Configuration'Class;
+      File : GPR2.Path_Name.Object) return GPR2.Path_Name.Object;
    --  Convert Self.Relocate_Build_Tree, Self.Relocate_Root & File to
    --  GPR2.Project.Tree.Load procedures Build_Path parameter.
 
@@ -258,112 +261,104 @@ private
    end record;
 
    function Project_File
-     (Self : Configuration'Class) return VSS.Strings.Virtual_String is
-       (Self.Project_File);
+     (Self : Configuration'Class) return VSS.Strings.Virtual_String
+   is (Self.Project_File);
 
    function GPR_Configuration_File
-     (Self : Configuration'Class) return VSS.Strings.Virtual_String is
-       (Self.GPR_Configuration_File);
+     (Self : Configuration'Class) return VSS.Strings.Virtual_String
+   is (Self.GPR_Configuration_File);
 
    function Charset
-     (Self : Configuration'Class) return VSS.Strings.Virtual_String is
-       (Self.Charset);
+     (Self : Configuration'Class) return VSS.Strings.Virtual_String
+   is (Self.Charset);
 
    function Relocate_Build_Tree
-     (Self : Configuration'Class) return VSS.Strings.Virtual_String is
-       (Self.Relocate_Build_Tree);
+     (Self : Configuration'Class) return VSS.Strings.Virtual_String
+   is (Self.Relocate_Build_Tree);
 
    function Relocate_Root
-     (Self : Configuration'Class) return VSS.Strings.Virtual_String is
-       (Self.Relocate_Root);
+     (Self : Configuration'Class) return VSS.Strings.Virtual_String
+   is (Self.Relocate_Root);
 
    function Ada_File_Diagnostics_Enabled
-     (Self : Configuration'Class)
-      return Boolean is
-      (Self.Ada_File_Diagnostics_Enabled);
+     (Self : Configuration'Class) return Boolean
+   is (Self.Ada_File_Diagnostics_Enabled);
 
    function Source_Info_Diagnostics_Enabled
-     (Self : Configuration'Class)
-      return Boolean is
-      (Self.Source_Info_Diagnostics_Enabled);
+     (Self : Configuration'Class) return Boolean
+   is (Self.Source_Info_Diagnostics_Enabled);
 
    function Semantic_Diagnostics_Enabled
-     (Self : Configuration'Class)
-      return Boolean is
-      (Self.Semantic_Diagnostics_Enabled);
+     (Self : Configuration'Class) return Boolean
+   is (Self.Semantic_Diagnostics_Enabled);
 
    function GPR_File_Diagnostics_Enabled
-     (Self : Configuration'Class)
-      return Boolean is
-      (Self.GPR_File_Diagnostics_Enabled);
+     (Self : Configuration'Class) return Boolean
+   is (Self.GPR_File_Diagnostics_Enabled);
 
    function Project_Diagnostics_Enabled
-     (Self : Configuration'Class)
-      return Boolean is (Self.Project_Diagnostics_Enabled);
+     (Self : Configuration'Class) return Boolean
+   is (Self.Project_Diagnostics_Enabled);
 
    function Alire_Diagnostics_Enabled
-     (Self : Configuration'Class)
-      return Boolean is (Self.Alire_Diagnostics_Enabled);
-
-   function Indexing_Enabled (Self : Configuration'Class) return Boolean is
-      (Self.Indexing_Enabled);
-
-   function Use_Completion_Snippets
      (Self : Configuration'Class) return Boolean
-   is
-     (Self.Use_Completion_Snippets);
+   is (Self.Alire_Diagnostics_Enabled);
 
-   function Insert_With_Clauses
-     (Self : Configuration'Class) return Boolean
-   is
-     (Self.Insert_With_Clauses);
+   function Indexing_Enabled (Self : Configuration'Class) return Boolean
+   is (Self.Indexing_Enabled);
 
-   function Follow_Symlinks (Self : Configuration'Class) return Boolean is
-      (Self.Follow_Symlinks);
+   function Use_Completion_Snippets (Self : Configuration'Class) return Boolean
+   is (Self.Use_Completion_Snippets);
+
+   function Insert_With_Clauses (Self : Configuration'Class) return Boolean
+   is (Self.Insert_With_Clauses);
+
+   function Follow_Symlinks (Self : Configuration'Class) return Boolean
+   is (Self.Follow_Symlinks);
 
    function Named_Notation_Threshold
-     (Self : Configuration'Class) return Natural is
-       (Self.Named_Notation_Threshold);
+     (Self : Configuration'Class) return Natural
+   is (Self.Named_Notation_Threshold);
 
-   function Log_Threshold (Self : Configuration'Class) return Natural is
-     (Self.Log_Threshold);
+   function Log_Threshold (Self : Configuration'Class) return Natural
+   is (Self.Log_Threshold);
 
-   function Rename_In_Comments (Self : Configuration'Class) return Boolean is
-     (Self.Rename_In_Comments);
+   function Rename_In_Comments (Self : Configuration'Class) return Boolean
+   is (Self.Rename_In_Comments);
 
-   function Folding_Comments (Self : Configuration'Class) return Boolean is
-     (Self.Folding_Comments);
+   function Folding_Comments (Self : Configuration'Class) return Boolean
+   is (Self.Folding_Comments);
 
    function On_Type_Formatting_Indent_Only
      (Self : Configuration'Class) return Boolean
-   is
-     (Self.On_Type_Formatting_Indent_Only);
+   is (Self.On_Type_Formatting_Indent_Only);
 
    function On_Range_Formatting_Format_Choice
      (Self : Configuration'Class) return Range_Format_Choice
-   is
-     (Self.On_Range_Formatting_Format_Choice);
+   is (Self.On_Range_Formatting_Format_Choice);
 
    function Range_Formatting_Fallback
-     (Self : Configuration'Class) return Boolean is
-      (Self.Range_Formatting_Fallback);
+     (Self : Configuration'Class) return Boolean
+   is (Self.Range_Formatting_Fallback);
 
-   function Documentation_Style (Self : Configuration'Class)
-     return GNATdoc.Comments.Options.Documentation_Style is
-       (Self.Documentation_Style);
+   function Documentation_Style
+     (Self : Configuration'Class)
+      return GNATdoc.Comments.Options.Documentation_Style
+   is (Self.Documentation_Style);
 
-   function Display_Method_Ancestry_Policy (Self : Configuration'Class)
-     return LSP.Enumerations.AlsDisplayMethodAncestryOnNavigationPolicy is
-       (Self.Method_Ancestry_Policy);
+   function Display_Method_Ancestry_Policy
+     (Self : Configuration'Class)
+      return LSP.Enumerations.AlsDisplayMethodAncestryOnNavigationPolicy
+   is (Self.Method_Ancestry_Policy);
 
    function On_Type_Formatting_Settings
-     return LSP.Structures.DocumentOnTypeFormattingOptions is
-     (firstTriggerCharacter => 1 * VSS.Characters.Latin.Line_Feed,
-      moreTriggerCharacter  => <>);
+      return LSP.Structures.DocumentOnTypeFormattingOptions
+   is (firstTriggerCharacter => 1 * VSS.Characters.Latin.Line_Feed,
+       moreTriggerCharacter  => <>);
 
    function Workspace_Search
-     (Self : Configuration'Class) return LSP.Enumerations.AlsSearchKind is
-       (Self.Workspace_Search);
+     (Self : Configuration'Class) return LSP.Enumerations.AlsSearchKind
+   is (Self.Workspace_Search);
 
    function Context (Self : Configuration'Class) return GPR2.Context.Object
    is (Self.Context);

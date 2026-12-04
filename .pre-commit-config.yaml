@@ -42,7 +42,8 @@ repos:
         language: system
         files: '\.ad[bs]$'
         # Test fixtures include invalid and deliberately unformatted Ada code.
-        exclude: '^(testsuite|integration|subprojects)/'
+        # The driver uses GNAT preprocessor substitutions GNATformat cannot parse.
+        exclude: '^(testsuite|integration|subprojects)/|^source/ada/lsp-ada_driver\.adb$'
         args: ["-P", "gnat/formatting.gpr"]
 
       # This hook checks that Python test directories are valid module names so
