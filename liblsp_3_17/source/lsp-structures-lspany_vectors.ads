@@ -87,5 +87,7 @@ package LSP.Structures.LSPAny_Vectors is
       Vector : in out LSPAny_Vector);
 
    procedure Skip_Value (Cursor : in out JSON_Event_Vectors.Cursor);
+   --  Skip one JSON value, including nested objects and arrays. Leave Cursor
+   --  on its last token, as From_Any does.
 
 end LSP.Structures.LSPAny_Vectors;

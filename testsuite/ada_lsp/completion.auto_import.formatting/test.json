@@ -1,0 +1,715 @@
+[
+   {
+      "comment": [
+         "Accept a long snippet completion that requires importing Support.",
+         "Check that one versioned applyEdit contains both the import and formatting edits.",
+         "The second case supplies a call snippet with the real auto-import arguments",
+         "of an unqualified invisible completion. Those completions normally insert only",
+         "a name, so this case exercises qualifier merging at the command boundary.",
+         "Both cases run the real auto-import refactoring and GNATformat."
+      ]
+   },
+   {
+      "start": {
+         "cmd": [
+            "${ALS}",
+            "--tracefile=traces.cfg"
+         ]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+               "processId": 199714,
+               "rootUri": "$URI{.}",
+               "capabilities": {
+                  "workspace": {
+                     "applyEdit": true,
+                     "workspaceEdit": {
+                        "documentChanges": true
+                     }
+                  },
+                  "textDocument": {
+                     "completion": {
+                        "completionItem": {
+                           "snippetSupport": true,
+                           "documentationFormat": [
+                              "markdown",
+                              "plaintext"
+                           ]
+                        }
+                     }
+                  },
+                  "window": {
+                     "workDoneProgress": true
+                  }
+               }
+            }
+         },
+         "wait": [
+            {
+               "jsonrpc": "2.0",
+               "id": 1,
+               "result": {
+                  "capabilities": {
+                     "textDocumentSync": 2,
+                     "completionProvider": {
+                        "triggerCharacters": [
+                           ".",
+                           ",",
+                           "'",
+                           "("
+                        ],
+                        "resolveProvider": true
+                     }
+                  }
+               }
+            }
+         ]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "workspace/didChangeConfiguration",
+            "params": {
+               "settings": {
+                  "ada": {
+                     "projectFile": "default.gpr",
+                     "useCompletionSnippets": true,
+                     "enableIndexing": false
+                  }
+               }
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{support.ads}",
+                  "languageId": "ada",
+                  "version": 1,
+                  "text": "package Support is\n   procedure Long_Name\n     (First_Long_Parameter   : Integer;\n      Second_Long_Parameter  : Integer;\n      Third_Long_Parameter   : Integer;\n      Fourth_Long_Parameter  : Integer) is null;\nend Support;\n"
+               }
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}",
+                  "languageId": "ada",
+                  "version": 1,
+                  "text": "procedure Main is\nbegin\n   Support.Long_N;\nend Main;\n"
+               }
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 10,
+            "method": "textDocument/completion",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}"
+               },
+               "position": {
+                  "line": 2,
+                  "character": 17
+               }
+            }
+         },
+         "wait": [
+            {
+               "id": 10,
+               "result": {
+                  "isIncomplete": false,
+                  "items": [
+                     "<HAS>",
+                     {
+                        "label": "Long_Name (invisible)",
+                        "insertTextFormat": 2,
+                        "insertTextMode": 1,
+                        "textEdit": {
+                           "range": {
+                              "start": {
+                                 "line": 2,
+                                 "character": 11
+                              },
+                              "end": {
+                                 "line": 2,
+                                 "character": 17
+                              }
+                           },
+                           "newText": "Long_Name (First_Long_Parameter => ${1:Integer}, Second_Long_Parameter => ${2:Integer}, Third_Long_Parameter => ${3:Integer}, Fourth_Long_Parameter => ${4:Integer})$0"
+                        },
+                        "command": {
+                           "title": "Complete and format",
+                           "command": "als-format-completion",
+                           "arguments": [
+                              {
+                                 "where": {
+                                    "textDocument": {
+                                       "uri": "$URI{main.adb}"
+                                    },
+                                    "position": {
+                                       "line": 2,
+                                       "character": 11
+                                    }
+                                 },
+                                 "text": "Long_Name (First_Long_Parameter => ${1:Integer}, Second_Long_Parameter => ${2:Integer}, Third_Long_Parameter => ${3:Integer}, Fourth_Long_Parameter => ${4:Integer})$0",
+                                 "offset": 11,
+                                 "snippet": true,
+                                 "autoImport": [
+                                    {
+                                       "context": "$URI{default.gpr}",
+                                       "where": {
+                                          "textDocument": {
+                                             "uri": "$URI{main.adb}"
+                                          },
+                                          "position": {
+                                             "line": 2,
+                                             "character": 11
+                                          }
+                                       },
+                                       "import": "Support",
+                                       "qualifier": ""
+                                    }
+                                 ]
+                              }
+                           ]
+                        }
+                     }
+                  ]
+               }
+            }
+         ]
+      }
+   },
+   {
+      "comment": [
+         "Accept the returned snippet by expanding its defaults and removing the final $0 tab stop."
+      ]
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didChange",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}",
+                  "version": 2
+               },
+               "contentChanges": [
+                  {
+                     "range": {
+                        "start": {
+                           "line": 2,
+                           "character": 11
+                        },
+                        "end": {
+                           "line": 2,
+                           "character": 17
+                        }
+                     },
+                     "text": "Long_Name (First_Long_Parameter => Integer, Second_Long_Parameter => Integer, Third_Long_Parameter => Integer, Fourth_Long_Parameter => Integer)"
+                  }
+               ]
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 11,
+            "method": "workspace/executeCommand",
+            "params": {
+               "command": "als-format-completion",
+               "arguments": [
+                  {
+                     "where": {
+                        "textDocument": {
+                           "uri": "$URI{main.adb}"
+                        },
+                        "position": {
+                           "line": 2,
+                           "character": 11
+                        }
+                     },
+                     "text": "Long_Name (First_Long_Parameter => ${1:Integer}, Second_Long_Parameter => ${2:Integer}, Third_Long_Parameter => ${3:Integer}, Fourth_Long_Parameter => ${4:Integer})$0",
+                     "offset": 11,
+                     "snippet": true,
+                     "autoImport": [
+                        {
+                           "context": "$URI{default.gpr}",
+                           "where": {
+                              "textDocument": {
+                                 "uri": "$URI{main.adb}"
+                              },
+                              "position": {
+                                 "line": 2,
+                                 "character": 11
+                              }
+                           },
+                           "import": "Support",
+                           "qualifier": ""
+                        }
+                     ]
+                  }
+               ]
+            }
+         },
+         "wait": [
+            {
+               "jsonrpc": "2.0",
+               "id": 1,
+               "method": "workspace/applyEdit",
+               "params": {
+                  "label": "Complete and format",
+                  "edit": {
+                     "documentChanges": [
+                        {
+                           "textDocument": {
+                              "uri": "$URI{main.adb}",
+                              "version": 2
+                           },
+                           "edits": [
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 0,
+                                       "character": 0
+                                    },
+                                    "end": {
+                                       "line": 0,
+                                       "character": 0
+                                    }
+                                 },
+                                 "newText": "with Support;\n"
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 2,
+                                       "character": 20
+                                    },
+                                    "end": {
+                                       "line": 2,
+                                       "character": 42
+                                    }
+                                 },
+                                 "newText": "\n     (First_Long_Parameter "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 2,
+                                       "character": 54
+                                    },
+                                    "end": {
+                                       "line": 2,
+                                       "character": 54
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 2,
+                                       "character": 88
+                                    },
+                                    "end": {
+                                       "line": 2,
+                                       "character": 109
+                                    }
+                                 },
+                                 "newText": "\n      Third_Long_Parameter "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 2,
+                                       "character": 121
+                                    },
+                                    "end": {
+                                       "line": 2,
+                                       "character": 121
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              }
+                           ]
+                        }
+                     ]
+                  }
+               }
+            },
+            {
+               "id": 11,
+               "result": null
+            }
+         ]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+               "applied": true
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didChange",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}",
+                  "version": 3
+               },
+               "contentChanges": [
+                  {
+                     "text": "with Support;\nprocedure Main is\nbegin\n   Support.Long_Name\n     (First_Long_Parameter  => Integer,\n      Second_Long_Parameter => Integer,\n      Third_Long_Parameter  => Integer,\n      Fourth_Long_Parameter => Integer);\nend Main;\n"
+                  }
+               ]
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{qualified.adb}",
+                  "languageId": "ada",
+                  "version": 1,
+                  "text": "procedure Qualified is\nbegin\n   Long_N;\nend Qualified;\n"
+               }
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 20,
+            "method": "textDocument/completion",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{qualified.adb}"
+               },
+               "position": {
+                  "line": 2,
+                  "character": 9
+               }
+            }
+         },
+         "wait": [
+            {
+               "id": 20,
+               "result": {
+                  "isIncomplete": false,
+                  "items": [
+                     "<HAS>",
+                     {
+                        "label": "Long_Name (invisible)",
+                        "insertText": "Long_Name",
+                        "insertTextFormat": "<ABSENT>",
+                        "textEdit": "<ABSENT>",
+                        "command": {
+                           "title": "",
+                           "command": "als-auto-import",
+                           "arguments": [
+                              {
+                                 "context": "$URI{default.gpr}",
+                                 "where": {
+                                    "textDocument": {
+                                       "uri": "$URI{qualified.adb}"
+                                    },
+                                    "position": {
+                                       "line": 2,
+                                       "character": 3
+                                    }
+                                 },
+                                 "import": "Support",
+                                 "qualifier": "Support"
+                              }
+                           ]
+                        }
+                     }
+                  ]
+               }
+            }
+         ]
+      }
+   },
+   {
+      "comment": [
+         "Insert the explicit call snippet, then merge the Support. qualifier into its first literal edit."
+      ]
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didChange",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{qualified.adb}",
+                  "version": 2
+               },
+               "contentChanges": [
+                  {
+                     "range": {
+                        "start": {
+                           "line": 2,
+                           "character": 3
+                        },
+                        "end": {
+                           "line": 2,
+                           "character": 9
+                        }
+                     },
+                     "text": "Long_Name (First_Long_Parameter => Integer, Second_Long_Parameter => Integer, Third_Long_Parameter => Integer, Fourth_Long_Parameter => Integer)"
+                  }
+               ]
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 21,
+            "method": "workspace/executeCommand",
+            "params": {
+               "command": "als-format-completion",
+               "arguments": [
+                  {
+                     "where": {
+                        "textDocument": {
+                           "uri": "$URI{qualified.adb}"
+                        },
+                        "position": {
+                           "line": 2,
+                           "character": 3
+                        }
+                     },
+                     "text": "Long_Name (First_Long_Parameter => ${1:Integer}, Second_Long_Parameter => ${2:Integer}, Third_Long_Parameter => ${3:Integer}, Fourth_Long_Parameter => ${4:Integer})$0",
+                     "offset": 3,
+                     "snippet": true,
+                     "autoImport": [
+                        {
+                           "context": "$URI{default.gpr}",
+                           "where": {
+                              "textDocument": {
+                                 "uri": "$URI{qualified.adb}"
+                              },
+                              "position": {
+                                 "line": 2,
+                                 "character": 3
+                              }
+                           },
+                           "import": "Support",
+                           "qualifier": "Support"
+                        }
+                     ]
+                  }
+               ]
+            }
+         },
+         "wait": [
+            {
+               "jsonrpc": "2.0",
+               "id": 2,
+               "method": "workspace/applyEdit",
+               "params": {
+                  "label": "Complete and format",
+                  "edit": {
+                     "documentChanges": [
+                        {
+                           "textDocument": {
+                              "uri": "$URI{qualified.adb}",
+                              "version": 2
+                           },
+                           "edits": [
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 0,
+                                       "character": 0
+                                    },
+                                    "end": {
+                                       "line": 0,
+                                       "character": 0
+                                    }
+                                 },
+                                 "newText": "with Support;\n"
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 2,
+                                       "character": 3
+                                    },
+                                    "end": {
+                                       "line": 2,
+                                       "character": 34
+                                    }
+                                 },
+                                 "newText": "Support.Long_Name\n     (First_Long_Parameter "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 2,
+                                       "character": 46
+                                    },
+                                    "end": {
+                                       "line": 2,
+                                       "character": 46
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 2,
+                                       "character": 80
+                                    },
+                                    "end": {
+                                       "line": 2,
+                                       "character": 101
+                                    }
+                                 },
+                                 "newText": "\n      Third_Long_Parameter "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 2,
+                                       "character": 113
+                                    },
+                                    "end": {
+                                       "line": 2,
+                                       "character": 113
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              }
+                           ]
+                        }
+                     ]
+                  }
+               }
+            },
+            {
+               "id": 21,
+               "result": null
+            }
+         ]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+               "applied": true
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didChange",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{qualified.adb}",
+                  "version": 3
+               },
+               "contentChanges": [
+                  {
+                     "text": "with Support;\nprocedure Qualified is\nbegin\n   Support.Long_Name\n     (First_Long_Parameter  => Integer,\n      Second_Long_Parameter => Integer,\n      Third_Long_Parameter  => Integer,\n      Fourth_Long_Parameter => Integer);\nend Qualified;\n"
+                  }
+               ]
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 99,
+            "method": "shutdown"
+         },
+         "wait": [
+            {
+               "id": 99,
+               "result": null
+            }
+         ]
+      }
+   },
+   {
+      "stop": {
+         "exit_code": 0
+      }
+   }
+]

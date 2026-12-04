@@ -1,3 +1,5 @@
+"""Check name completions before their formatting command runs."""
+
 import os
 from pathlib import Path
 
@@ -50,57 +52,76 @@ async def check_completions(
             },
         )
     )
+
     uri = lsp.didOpenFile("main.adb")
     lines = Path("main.adb").read_text().splitlines()
-    # Source, label, replacement column/length, and expected placeholder count.
+
+    # Named arguments show the type and mode, for example ${2:out Integer}.
+    # Positional arguments also show the name, for example ${1:A : out Integer}.
+    named_arguments = (
+        "First_Long_Parameter => ${1:Integer}, "
+        "Second_Long_Parameter => ${2:out Integer}, "
+        "Third_Long_Parameter => ${3:in out Integer}, "
+        "Fourth_Long_Parameter => ${4:Integer}, "
+        "Fifth_Long_Parameter => ${5:Integer}, "
+        "Sixth_Long_Parameter => ${6:Integer}, "
+        "Seventh_Long_Parameter => ${7:Integer}, "
+        "Eighth_Long_Parameter => ${8:Integer}"
+    )
+    positional_arguments = (
+        "${1:First_Long_Parameter : Integer}, "
+        "${2:Second_Long_Parameter : out Integer}, "
+        "${3:Third_Long_Parameter : in out Integer}, "
+        "${4:Fourth_Long_Parameter : Integer}, "
+        "${5:Fifth_Long_Parameter : Integer}, "
+        "${6:Sixth_Long_Parameter : Integer}, "
+        "${7:Seventh_Long_Parameter : Integer}, "
+        "${8:Eighth_Long_Parameter : Integer}"
+    )
+    long_arguments = named_arguments if threshold else positional_arguments
+    short_arguments = "${1:A : out Integer}, ${2:B : in out Integer}"
+
+    # Source line, completion label, replacement column, and snippet arguments.
+    # Methods must omit Self: Obj.Long_Method already supplies that argument.
     cases = [
-        ("   Long_N;", "Long_Name", 3, 6, 8),
-        ("   Small_N;", "Small_Name", 3, 7, 2),
-        ("   Foob;", "Foobar_1", 3, 4, 2),
-        ("   No_Ar;", "No_Args", 3, 5, 0),
-        ("   Val;", "Value", 3, 3, 0),
-        ("   Ops.Long_N;", "Long_Name", 7, 6, 8),
-        ("   Ops.;", "Long_Name", 7, 0, 8),
-        ("   Obj.Long_M;", "Long_Method", 7, 6, 8),
-        ("   Obj.;", "Long_Method", 7, 0, 8),
+        ("   Long_N;", "Long_Name", 3, long_arguments),
+        ("   Small_N;", "Small_Name", 3, short_arguments),
+        ("   Foob;", "Foobar_1", 3, short_arguments),
+        ("   No_Ar;", "No_Args", 3, None),
+        ("   Val;", "Value", 3, None),
+        ("   Ops.Long_N;", "Long_Name", 7, long_arguments),
+        ("   Ops.;", "Long_Name", 7, long_arguments),
+        ("   Obj.Long_M;", "Long_Method", 7, long_arguments),
+        ("   Obj.;", "Long_Method", 7, long_arguments),
     ]
-    for source, label, column, length, count in cases:
+
+    for source, label, column, arguments in cases:
         line = lines.index(source)
+        end = len(source) - 1  # Leave the final semicolon in place.
         result = await lsp.text_document_completion_async(
-            CompletionParams(
-                TextDocumentIdentifier(uri), Position(line, column + length)
-            )
+            CompletionParams(TextDocumentIdentifier(uri), Position(line, end))
         )
+
         assert isinstance(result, CompletionList)
         item = next(item for item in result.items if item.label == label)
 
-        if not (snippet_support and use_snippets and count):
+        if not (snippet_support and use_snippets and arguments):
             assert item.text_edit is None
             assert item.insert_text_format != InsertTextFormat.Snippet
+            assert item.command is None
             continue
 
+        expected = f"{label} ({arguments})$0"
+
+        lsp.assertEqual(item.insert_text, expected)
+        lsp.assertEqual(
+            item.text_edit,
+            TextEdit(Range(Position(line, column), Position(line, end)), expected),
+        )
         assert item.insert_text_format == InsertTextFormat.Snippet
         assert item.insert_text_mode == InsertTextMode.AsIs
-        assert isinstance(item.text_edit, TextEdit)
-        lsp.assertEqual(
-            item.text_edit.range,
-            Range(Position(line, column), Position(line, column + length)),
-        )
-        text = item.text_edit.new_text
-        assert text.startswith(label), text
-        assert text.endswith(")$0")
-        # Temporary identifiers must not leak into the parameter list.
-        assert "foobar_" not in text[len(label) :].lower()
-        assert text.count("${") == count
-        assert "out Integer}" in text
-        assert "in out Integer}" in text
-        if count == 8:
-            assert "\n" in text
-        if threshold == 0 or count == 2:
-            assert " => " not in text
-        else:
-            assert "First_Long_Parameter" in text
-            assert " => " in text
+        assert item.command is not None
+        assert item.command.command == "als-format-completion"
 
 
 @pylsp.test(config=CONFIG, initialize=False)

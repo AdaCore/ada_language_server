@@ -17,7 +17,7 @@
 
 with GNATdoc.Comments.Options;
 with LSP.Ada_Documentation;
-with LSP.Ada_Handlers.Format_Range_Commands;
+with LSP.Ada_Handlers;
 with LSP.Enumerations;
 with LSP.Utils;
 with VSS.Strings.Character_Iterators;
@@ -420,12 +420,11 @@ package body LSP.Ada_Completions.Aggregates is
             Documentation_Text => Documentation,
             Aspects_Text       => Aspects);
 
-         return
-           Detail_Template.Format
-             (VSS.Strings.Formatters.Strings.Image (Text),
-              VSS.Strings.Formatters.Strings.Image (Declaration),
-              VSS.Strings.Formatters.Strings.Image (Location),
-              VSS.Strings.Formatters.Strings.Image (Documentation));
+         return Detail_Template.Format
+                  (VSS.Strings.Formatters.Strings.Image (Text),
+                   VSS.Strings.Formatters.Strings.Image (Declaration),
+                   VSS.Strings.Formatters.Strings.Image (Location),
+                   VSS.Strings.Formatters.Strings.Image (Documentation));
       end Fetch_Documentation;
 
       ----------
@@ -452,7 +451,7 @@ package body LSP.Ada_Completions.Aggregates is
          end return;
       end Skip;
 
-      A_Range : LSP.Structures.A_Range :=
+      A_Range : constant LSP.Structures.A_Range :=
         Shift_End_Bound (Self.Handler.To_LSP_Range (Aggregate));
 
       Edit : LSP.Structures.TextEdit :=
@@ -471,11 +470,6 @@ package body LSP.Ada_Completions.Aggregates is
       Edit.newText := Snippet.To_Text (Self.Use_Snippets);
       Documentation := Fetch_Documentation (Text);
 
-      A_Range.an_end :=
-        (line      => A_Range.start.line + 1,
-         character => 0);
-      --  Fix command's Location end bound to next line.
-
       Result :=
         (label            => Text.Head_To (Split),
          labelDetails     =>
@@ -493,13 +487,15 @@ package body LSP.Ada_Completions.Aggregates is
          sortText         =>
            Sort_Text_Template.Format
              (VSS.Strings.Formatters.Integers.Image (Index)),
-         command          =>
-           (Is_Set => True,
-            Value  =>
-              LSP.Ada_Handlers.Format_Range_Commands.To_LSP_Command
-                (Document => (uri => LSP.Utils.To_URI (Aggregate)),
-                 Span     => A_Range)),
          others           => <>);
+
+      Prepare_Completion
+        (Document =>
+           Self.Handler.Get_Open_Document (LSP.Utils.To_URI (Aggregate)).all,
+         Prefix   => "",
+         Offset   => Natural (Aggregate.Sloc_Range.Start_Column) - 1,
+         Span     => Edit.a_range,
+         Result   => Result);
    end Create_Completion;
 
    ------------------------

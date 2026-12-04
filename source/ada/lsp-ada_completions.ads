@@ -144,17 +144,16 @@ package LSP.Ada_Completions is
      (Text : VSS.Strings.Virtual_String) return VSS.Strings.Virtual_String;
    --  Append the final $0 tab stop after the complete call or aggregate.
 
-   procedure Pretty_Print_Snippet
-     (Context  : LSP.Ada_Contexts.Context;
-      Document : LSP.Ada_Documents.Document;
+   procedure Prepare_Completion
+     (Document : LSP.Ada_Documents.Document;
       Prefix   : VSS.Strings.Virtual_String;
       Offset   : Natural;
       Span     : LSP.Structures.A_Range;
       Result   : in out LSP.Structures.CompletionItem);
-   --  If Result is a snippet then generate a textEdit over span using
-   --  GNATformat.
+   --  Insert the raw completion over Span and attach the common command to
+   --  format it after insertion. Preserve any auto-import command arguments.
    --  Prefix is empty when the snippet already includes the complete call.
-   --  Parse calls and aggregates as parameter associations.
+   --  Offset is the zero-based character column, not an LSP UTF-16 column.
 
    procedure Set_Completion_Item_Documentation
      (Handler                 : in out LSP.Ada_Handlers.Message_Handler;

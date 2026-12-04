@@ -1,0 +1,382 @@
+[
+   {
+      "comment": [
+         "Format an accepted call to Foobar_1 without changing its name or hints.",
+         "The formatter uses temporary names such as foobar_1 for snippet placeholders.",
+         "The real subprogram name must not be mistaken for one of those placeholders.",
+         "Use a long call so the test checks real formatting edits from ALS."
+      ]
+   },
+   {
+      "start": {
+         "cmd": [
+            "${ALS}",
+            "--tracefile=traces.cfg"
+         ]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+               "rootUri": "$URI{.}",
+               "capabilities": {
+                  "workspace": {
+                     "applyEdit": true,
+                     "workspaceEdit": {
+                        "documentChanges": true
+                     }
+                  },
+                  "textDocument": {
+                     "completion": {
+                        "completionItem": {
+                           "snippetSupport": true
+                        }
+                     }
+                  }
+               },
+               "initializationOptions": {
+                  "ada": {
+                     "projectFile": "default.gpr",
+                     "useCompletionSnippets": true,
+                     "namedNotationThreshold": 0,
+                     "enableIndexing": false
+                  }
+               }
+            }
+         },
+         "wait": [
+            {
+               "id": 1,
+               "result": {
+                  "capabilities": {
+                     "textDocumentSync": 2
+                  }
+               }
+            }
+         ]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "initialized",
+            "params": {}
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}",
+                  "languageId": "ada",
+                  "version": 0,
+                  "text": "procedure Main is\n   package Ops is\n      procedure Long_Name\n        (First_Long_Parameter   : Integer;\n         Second_Long_Parameter  : out Integer;\n         Third_Long_Parameter   : in out Integer;\n         Fourth_Long_Parameter  : Integer;\n         Fifth_Long_Parameter   : Integer;\n         Sixth_Long_Parameter   : Integer;\n         Seventh_Long_Parameter : Integer;\n         Eighth_Long_Parameter  : Integer) is null;\n   end Ops;\n   use Ops;\n\n   procedure Foobar_1\n     (A : Integer; B : out Integer; C : in out Integer;\n      D, E, F, G, H : Integer) is null;\nbegin\n   Ops.Long_N;\n   Long_N;\n   Foob;\nend Main;\n"
+               }
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "textDocument/completion",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}"
+               },
+               "position": {
+                  "line": 20,
+                  "character": 7
+               }
+            }
+         },
+         "wait": [
+            {
+               "id": 2,
+               "result": {
+                  "items": [
+                     "<HAS>",
+                     {
+                        "label": "Foobar_1",
+                        "insertTextFormat": 2,
+                        "insertTextMode": 1,
+                        "textEdit": {
+                           "range": {
+                              "start": {
+                                 "line": 20,
+                                 "character": 3
+                              },
+                              "end": {
+                                 "line": 20,
+                                 "character": 7
+                              }
+                           },
+                           "newText": "Foobar_1 (${1:A : Integer}, ${2:B : out Integer}, ${3:C : in out Integer}, ${4:D : Integer}, ${5:E : Integer}, ${6:F : Integer}, ${7:G : Integer}, ${8:H : Integer})$0"
+                        },
+                        "command": {
+                           "title": "Complete and format",
+                           "command": "als-format-completion",
+                           "arguments": [
+                              {
+                                 "where": {
+                                    "textDocument": {
+                                       "uri": "$URI{main.adb}"
+                                    },
+                                    "position": {
+                                       "line": 20,
+                                       "character": 3
+                                    }
+                                 },
+                                 "text": "Foobar_1 (${1:A : Integer}, ${2:B : out Integer}, ${3:C : in out Integer}, ${4:D : Integer}, ${5:E : Integer}, ${6:F : Integer}, ${7:G : Integer}, ${8:H : Integer})$0",
+                                 "offset": 3,
+                                 "snippet": true
+                              }
+                           ]
+                        }
+                     }
+                  ]
+               }
+            }
+         ]
+      }
+   },
+   {
+      "comment": [
+         "Send the accepted text, with the fixed parameter hints and no snippet markers."
+      ]
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didChange",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}",
+                  "version": 1
+               },
+               "contentChanges": [
+                  {
+                     "range": {
+                        "start": {
+                           "line": 20,
+                           "character": 3
+                        },
+                        "end": {
+                           "line": 20,
+                           "character": 7
+                        }
+                     },
+                     "text": "Foobar_1 (A : Integer, B : out Integer, C : in out Integer, D : Integer, E : Integer, F : Integer, G : Integer, H : Integer)"
+                  }
+               ]
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "workspace/executeCommand",
+            "params": {
+               "command": "als-format-completion",
+               "arguments": [
+                  {
+                     "where": {
+                        "textDocument": {
+                           "uri": "$URI{main.adb}"
+                        },
+                        "position": {
+                           "line": 20,
+                           "character": 3
+                        }
+                     },
+                     "text": "Foobar_1 (${1:A : Integer}, ${2:B : out Integer}, ${3:C : in out Integer}, ${4:D : Integer}, ${5:E : Integer}, ${6:F : Integer}, ${7:G : Integer}, ${8:H : Integer})$0",
+                     "offset": 3,
+                     "snippet": true
+                  }
+               ]
+            }
+         },
+         "wait": [
+            {
+               "jsonrpc": "2.0",
+               "id": 1,
+               "method": "workspace/applyEdit",
+               "params": {
+                  "label": "Complete and format",
+                  "edit": {
+                     "documentChanges": [
+                        {
+                           "textDocument": {
+                              "uri": "$URI{main.adb}",
+                              "version": 1
+                           },
+                           "edits": [
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 20,
+                                       "character": 11
+                                    },
+                                    "end": {
+                                       "line": 20,
+                                       "character": 11
+                                    }
+                                 },
+                                 "newText": "\n    "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 20,
+                                       "character": 25
+                                    },
+                                    "end": {
+                                       "line": 20,
+                                       "character": 25
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 20,
+                                       "character": 42
+                                    },
+                                    "end": {
+                                       "line": 20,
+                                       "character": 42
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 20,
+                                       "character": 62
+                                    },
+                                    "end": {
+                                       "line": 20,
+                                       "character": 62
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 20,
+                                       "character": 75
+                                    },
+                                    "end": {
+                                       "line": 20,
+                                       "character": 75
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 20,
+                                       "character": 88
+                                    },
+                                    "end": {
+                                       "line": 20,
+                                       "character": 88
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 20,
+                                       "character": 101
+                                    },
+                                    "end": {
+                                       "line": 20,
+                                       "character": 101
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 20,
+                                       "character": 114
+                                    },
+                                    "end": {
+                                       "line": 20,
+                                       "character": 114
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              }
+                           ]
+                        }
+                     ],
+                     "changes": "<ABSENT>"
+                  }
+               }
+            },
+            {
+               "id": 3,
+               "result": null
+            }
+         ]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+               "applied": true
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "shutdown"
+         },
+         "wait": [
+            {
+               "id": 4,
+               "result": null
+            }
+         ]
+      }
+   },
+   {
+      "stop": {
+         "exit_code": 0
+      }
+   }
+]

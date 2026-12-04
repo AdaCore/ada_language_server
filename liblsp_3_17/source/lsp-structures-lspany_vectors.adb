@@ -242,11 +242,7 @@ package body LSP.Structures.LSPAny_Vectors is
    procedure Skip_Value (Cursor : in out JSON_Event_Vectors.Cursor) is
       Count : Natural := 0;
    begin
-      while Has_Element (Cursor)
-        and then Count > 0
-        and then Element (Cursor).Kind /= Key_Name
-        and then Element (Cursor).Kind /= End_Object
-      loop
+      while Has_Element (Cursor) loop
          if Element (Cursor).Kind = Start_Object
            or else Element (Cursor).Kind = Start_Array
          then
@@ -258,12 +254,12 @@ package body LSP.Structures.LSPAny_Vectors is
             Count := Count - 1;
          end if;
 
+         --  Leave the cursor on the value's last token, just like From_Any.
+         --  Keys and nested objects belong to the value until its depth is 0.
+         exit when Count = 0;
+
          Next (Cursor);
       end loop;
-
-      if Element (Cursor).Kind = Key_Name then
-         Previous (Cursor);
-      end if;
    end Skip_Value;
 
    ------------

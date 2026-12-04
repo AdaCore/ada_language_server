@@ -17,6 +17,7 @@
 
 with GNATCOLL.Traces;
 with Laltools.Common;
+with LSP.Ada_Configurations;
 with LSP.Ada_Documentation;
 with LSP.Enumerations;
 with LSP.Utils;
@@ -343,15 +344,15 @@ package body LSP.Ada_Completions.Generic_Assoc is
                      Item                    => Item,
                      Compute_Doc_And_Details => Self.Compute_Doc_And_Details);
 
-                  Pretty_Print_Snippet
-                    (Context  => Self.Context.all,
-                     Document => Self.Document.all,
-                     Prefix   => Prefix,
-                     --  "column = offset - 1"
-                     Offset   => Integer (Column) - 1,
-                     Span     => Prefix_Span,
-                     Result   => Item);
-
+                  if LSP.Ada_Configurations.Completion_Formatting then
+                     Prepare_Completion
+                       (Document => Self.Document.all,
+                        Prefix   => Prefix,
+                        --  "column = offset - 1"
+                        Offset   => Integer (Column) - 1,
+                        Span     => Prefix_Span,
+                        Result   => Item);
+                  end if;
                   Unsorted_Res.Append (Item);
                end;
             end if;
@@ -765,8 +766,7 @@ package body LSP.Ada_Completions.Generic_Assoc is
             end if;
          end loop;
 
-         return
-           Langkit_Support.Slocs.End_Sloc (Elem_Node.Sloc_Range) = Cursor
+         return Langkit_Support.Slocs.End_Sloc (Elem_Node.Sloc_Range) = Cursor
            and then Open_Cpt = Close_Cpt;
       end Cursor_On_Last_Par;
 

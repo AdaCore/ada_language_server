@@ -272,6 +272,52 @@ package body LSP.Ada_Handlers is
    end Append_Location;
 
    -----------------------
+   -- Append_Text_Edits --
+   -----------------------
+
+   procedure Append_Text_Edits
+     (Self       : in out Message_Handler'Class;
+      Edit       : in out LSP.Structures.WorkspaceEdit;
+      URI        : LSP.Structures.DocumentUri;
+      Text_Edits : LSP.Structures.TextEdit_Vector;
+      Annotation : LSP.Structures.ChangeAnnotationIdentifier_Optional :=
+        (Is_Set => False))
+   is
+      use LSP.Structures;
+   begin
+      if Self.Client.Versioned_Documents then
+         declare
+            Change : TextDocumentEdit :=
+              (textDocument => Self.Get_Open_Document_Version (URI),
+               edits        => <>);
+         begin
+            Change.edits.Reserve_Capacity (Text_Edits.Capacity);
+
+            for Item of Text_Edits loop
+               Change.edits.Append
+                 (if Annotation.Is_Set
+                  then
+                    TextEdit_Or_AnnotatedTextEdit'
+                      (Is_TextEdit       => False,
+                       AnnotatedTextEdit =>
+                         (Item with annotationId => Annotation.Value))
+                  else
+                    TextEdit_Or_AnnotatedTextEdit'
+                      (Is_TextEdit => True,
+                       TextEdit    => Item));
+            end loop;
+
+            Edit.documentChanges.Append
+              (documentChanges_OfWorkspaceEdit_Item'
+                 (Kind      => Variant_1,
+                  Variant_1 => Change));
+         end;
+      else
+         Edit.changes.Insert (URI, Text_Edits);
+      end if;
+   end Append_Text_Edits;
+
+   -----------------------
    -- Clean_Diagnostics --
    -----------------------
 
@@ -607,9 +653,8 @@ package body LSP.Ada_Handlers is
       Project_Loading.Ensure_Project_Loaded (Self);
 
       if Self.Open_Documents.Contains (File) then
-         return
-           LSP.Ada_Documents.Document_Access
-             (Self.Open_Documents.Element (File));
+         return LSP.Ada_Documents.Document_Access
+                  (Self.Open_Documents.Element (File));
       else
          return null;
       end if;
@@ -680,11 +725,10 @@ package body LSP.Ada_Handlers is
          return Libadalang.Analysis.No_Defining_Name;
       end if;
 
-      return
-        Laltools.Common.Resolve_Name
-          (Name_Node,
-           Trace,
-           Ref_Kind => Ref_Kind);
+      return Laltools.Common.Resolve_Name
+               (Name_Node,
+                Trace,
+                Ref_Kind => Ref_Kind);
    end Imprecise_Resolve_Name;
 
    ---------------------------------
@@ -2014,22 +2058,20 @@ package body LSP.Ada_Handlers is
                         --  call Process_Type_Expr to check the type of the
                         --  components of the array.
 
-                        return
-                          Process_Type_Expr
-                            (TD
-                               .As_Type_Decl
-                               .F_Type_Def
-                               .As_Array_Type_Def
-                               .F_Component_Type
-                               .F_Type_Expr);
+                        return Process_Type_Expr
+                                 (TD
+                                    .As_Type_Decl
+                                    .F_Type_Def
+                                    .As_Array_Type_Def
+                                    .F_Component_Type
+                                    .F_Type_Expr);
 
                      when others =>
                         return False;
                   end case;
 
                when Ada_Anonymous_Type_Range =>
-                  return
-                    TE.As_Anonymous_Type.F_Type_Decl.F_Type_Def.Kind
+                  return TE.As_Anonymous_Type.F_Type_Decl.F_Type_Def.Kind
                     in Ada_Access_To_Subp_Def_Range;
 
                when others =>
@@ -2084,9 +2126,11 @@ package body LSP.Ada_Handlers is
                   return Process_Type_Expr (Decl.As_Param_Spec.F_Type_Expr);
 
                when Libadalang.Common.Ada_Component_Decl_Range =>
-                  return
-                    Process_Type_Expr
-                      (Decl.As_Component_Decl.F_Component_Def.F_Type_Expr);
+                  return Process_Type_Expr
+                           (Decl
+                              .As_Component_Decl
+                              .F_Component_Def
+                              .F_Type_Expr);
 
                when Libadalang.Common.Ada_Object_Decl_Range =>
                   --  This can either be an object which type is an access
@@ -4404,9 +4448,9 @@ package body LSP.Ada_Handlers is
          return Doc.To_A_Range (Sloc);
 
       else
-         return
-           To_LSP_Range
-             (Context.Get_AU (GNATCOLL.VFS.Create_From_UTF8 (File)), Sloc);
+         return To_LSP_Range
+                  (Context.Get_AU (GNATCOLL.VFS.Create_From_UTF8 (File)),
+                   Sloc);
       end if;
    end To_LSP_Range;
 
@@ -4676,35 +4720,13 @@ package body LSP.Ada_Handlers is
             File_URI :=
               Self.To_URI (Text_Edit_Ordered_Maps.Key (Text_Edits_Cursor));
 
-            --  If `workspace.workspaceEdit.documentChanges` client capability
-            --  was true, then use `TextDocumentEdit[]` instead of
-            --  `TextEdit[]`.
-
-            if Self.Client.Versioned_Documents then
-               declare
-                  Annotated_Edits : TextEdit_Or_AnnotatedTextEdit_Vector;
-
-               begin
-                  Annotated_Edits.Reserve_Capacity (Text_Edits.Capacity);
-                  for X of Text_Edits loop
-                     Annotated_Edits.Append
-                       (TextEdit_Or_AnnotatedTextEdit'
-                          (Is_TextEdit       => False,
-                           AnnotatedTextEdit => (X with annotationId => <>)));
-                  end loop;
-
-                  WE.documentChanges.Append
-                    (documentChanges_OfWorkspaceEdit_Item'
-                       ((Kind      => Variant_1,
-                         Variant_1 =>
-                           TextDocumentEdit'
-                             (textDocument =>
-                                Self.Get_Open_Document_Version (File_URI),
-                              edits        => Annotated_Edits))));
-               end;
-            else
-               WE.changes.Insert (File_URI, Text_Edits);
-            end if;
+            Self.Append_Text_Edits
+              (Edit       => WE,
+               URI        => File_URI,
+               Text_Edits => Text_Edits,
+               Annotation =>
+                 (Is_Set => True,
+                  Value  => <>));
 
             Text_Edit_Ordered_Maps.Next (Text_Edits_Cursor);
          end loop;

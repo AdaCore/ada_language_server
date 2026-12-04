@@ -208,7 +208,7 @@ package LSP.Ada_Configurations is
    --  GPR2.Project.Tree.Load procedures Context parameter.
 
    function Completion_Formatting return Boolean;
-   --  Used in LSP.Ada_Completions.Pretty_Print_Snippet
+   --  Used in LSP.Ada_Completions.Prepare_Completion
 
    function On_Type_Formatting return Boolean;
    --  Whether onTypeFormatting is enabled.

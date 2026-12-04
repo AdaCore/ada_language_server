@@ -1,7 +1,10 @@
 [
    {
       "comment": [
-         "Whole aggregate snippets use numbered placeholders and a final $0, just like calls."
+         "Whole aggregate completions attach the common deferred formatting command.",
+         "Their snippets use numbered placeholders and a final $0, just like calls.",
+         "The last case expands the selected snippet as the editor would, then executes its command.",
+         "Check that formatting edits stay in the aggregate and outside its placeholder values."
       ]
    },
    {
@@ -187,25 +190,24 @@
                            }
                         },
                         "command": {
+                           "command": "als-format-completion",
+                           "title": "Complete and format",
                            "arguments": [
                               {
-                                 "range": {
-                                    "end": {
-                                       "character": 0,
-                                       "line": 33
+                                 "where": {
+                                    "textDocument": {
+                                       "uri": "$URI{test.adb}"
                                     },
-                                    "start": {
+                                    "position": {
                                        "character": 43,
                                        "line": 32
                                     }
                                  },
-                                 "textDocument": {
-                                    "uri": "$URI{test.adb}"
-                                 }
+                                 "text": "(others => ${1:0.0})$0",
+                                 "offset": 43,
+                                 "snippet": true
                               }
-                           ],
-                           "command": "als-format-range",
-                           "title": "Format range"
+                           ]
                         }
                      }
                   ]
@@ -259,25 +261,24 @@
                            }
                         },
                         "command": {
+                           "command": "als-format-completion",
+                           "title": "Complete and format",
                            "arguments": [
                               {
-                                 "range": {
-                                    "end": {
-                                       "character": 0,
-                                       "line": 32
+                                 "where": {
+                                    "textDocument": {
+                                       "uri": "$URI{test.adb}"
                                     },
-                                    "start": {
+                                    "position": {
                                        "character": 32,
                                        "line": 31
                                     }
                                  },
-                                 "textDocument": {
-                                    "uri": "$URI{test.adb}"
-                                 }
+                                 "text": "(others => (others => ${1:0.0}))$0",
+                                 "offset": 32,
+                                 "snippet": true
                               }
-                           ],
-                           "command": "als-format-range",
-                           "title": "Format range"
+                           ]
                         }
                      }
                   ]
@@ -333,25 +334,24 @@
                            }
                         },
                         "command": {
+                           "command": "als-format-completion",
+                           "title": "Complete and format",
                            "arguments": [
                               {
-                                 "range": {
-                                    "end": {
-                                       "character": 0,
-                                       "line": 24
+                                 "where": {
+                                    "textDocument": {
+                                       "uri": "$URI{test.adb}"
                                     },
-                                    "start": {
+                                    "position": {
                                        "character": 16,
                                        "line": 23
                                     }
                                  },
-                                 "textDocument": {
-                                    "uri": "$URI{test.adb}"
-                                 }
+                                 "text": "(N => -1, On_Range => ${1:Boolean'First})$0",
+                                 "offset": 16,
+                                 "snippet": true
                               }
-                           ],
-                           "command": "als-format-range",
-                           "title": "Format range"
+                           ]
                         }
                      }
                   ]
@@ -405,25 +405,24 @@
                            }
                         },
                         "command": {
+                           "command": "als-format-completion",
+                           "title": "Complete and format",
                            "arguments": [
                               {
-                                 "range": {
-                                    "end": {
-                                       "character": 0,
-                                       "line": 8
+                                 "where": {
+                                    "textDocument": {
+                                       "uri": "$URI{test.adb}"
                                     },
-                                    "start": {
+                                    "position": {
                                        "character": 22,
                                        "line": 7
                                     }
                                  },
-                                 "textDocument": {
-                                    "uri": "$URI{test.adb}"
-                                 }
+                                 "text": "(X => ${1:0}, Y => ${2:0})$0",
+                                 "offset": 22,
+                                 "snippet": true
                               }
-                           ],
-                           "command": "als-format-range",
-                           "title": "Format range"
+                           ]
                         }
                      }
                   ]
@@ -603,25 +602,24 @@
                            }
                         },
                         "command": {
+                           "command": "als-format-completion",
+                           "title": "Complete and format",
                            "arguments": [
                               {
-                                 "range": {
-                                    "end": {
-                                       "character": 0,
-                                       "line": 45
+                                 "where": {
+                                    "textDocument": {
+                                       "uri": "$URI{test.adb}"
                                     },
-                                    "start": {
+                                    "position": {
                                        "character": 20,
                                        "line": 44
                                     }
                                  },
-                                 "textDocument": {
-                                    "uri": "$URI{test.adb}"
-                                 }
+                                 "text": "(Arr => (others => (others => ${1:0.0})), Pt => (X => ${2:0}, Y => ${3:0}), Next => ${4:null}, Char => ${5:' '}, Enum => ${6:Boolean'First}, Int => ${7:0}, Real => ${8:0.0})$0",
+                                 "offset": 20,
+                                 "snippet": true
                               }
-                           ],
-                           "command": "als-format-range",
-                           "title": "Format range"
+                           ]
                         }
                      }
                   ]
@@ -668,22 +666,21 @@
             "id": 45,
             "method": "workspace/executeCommand",
             "params": {
-               "command": "als-format-range",
+               "command": "als-format-completion",
                "arguments": [
                   {
-                     "textDocument": {
-                        "uri": "$URI{test.adb}"
-                     },
-                     "range": {
-                        "start": {
+                     "where": {
+                        "textDocument": {
+                           "uri": "$URI{test.adb}"
+                        },
+                        "position": {
                            "line": 44,
                            "character": 20
-                        },
-                        "end": {
-                           "line": 45,
-                           "character": 0
                         }
-                     }
+                     },
+                     "text": "(Arr => (others => (others => ${1:0.0})), Pt => (X => ${2:0}, Y => ${3:0}), Next => ${4:null}, Char => ${5:' '}, Enum => ${6:Boolean'First}, Int => ${7:0}, Real => ${8:0.0})$0",
+                     "offset": 20,
+                     "snippet": true
                   }
                ]
             }
@@ -694,7 +691,7 @@
                "id": 2,
                "method": "workspace/applyEdit",
                "params": {
-                  "label": "Range format",
+                  "label": "Complete and format",
                   "edit": {
                      "changes": {
                         "$URI{test.adb}": [
@@ -702,14 +699,92 @@
                               "range": {
                                  "start": {
                                     "line": 44,
-                                    "character": 0
+                                    "character": 25
                                  },
                                  "end": {
-                                    "line": 45,
-                                    "character": 0
+                                    "line": 44,
+                                    "character": 25
                                  }
                               },
-                              "newText": "   V_Comp : Comp :=\n     (Arr  => (others => (others => 0.0)),\n      Pt   => (X => 0, Y => 0),\n      Next => null,\n      Char => ' ',\n      Enum => Boolean'First,\n      Int  => 0,\n      Real => 0.0);\n"
+                              "newText": " "
+                           },
+                           {
+                              "range": {
+                                 "start": {
+                                    "line": 44,
+                                    "character": 56
+                                 },
+                                 "end": {
+                                    "line": 44,
+                                    "character": 59
+                                 }
+                              },
+                              "newText": "\n                     Pt  "
+                           },
+                           {
+                              "range": {
+                                 "start": {
+                                    "line": 44,
+                                    "character": 80
+                                 },
+                                 "end": {
+                                    "line": 44,
+                                    "character": 80
+                                 }
+                              },
+                              "newText": "\n                    "
+                           },
+                           {
+                              "range": {
+                                 "start": {
+                                    "line": 44,
+                                    "character": 94
+                                 },
+                                 "end": {
+                                    "line": 44,
+                                    "character": 94
+                                 }
+                              },
+                              "newText": "\n                    "
+                           },
+                           {
+                              "range": {
+                                 "start": {
+                                    "line": 44,
+                                    "character": 107
+                                 },
+                                 "end": {
+                                    "line": 44,
+                                    "character": 107
+                                 }
+                              },
+                              "newText": "\n                    "
+                           },
+                           {
+                              "range": {
+                                 "start": {
+                                    "line": 44,
+                                    "character": 130
+                                 },
+                                 "end": {
+                                    "line": 44,
+                                    "character": 134
+                                 }
+                              },
+                              "newText": "\n                     Int "
+                           },
+                           {
+                              "range": {
+                                 "start": {
+                                    "line": 44,
+                                    "character": 140
+                                 },
+                                 "end": {
+                                    "line": 44,
+                                    "character": 140
+                                 }
+                              },
+                              "newText": "\n                    "
                            }
                         ]
                      }
