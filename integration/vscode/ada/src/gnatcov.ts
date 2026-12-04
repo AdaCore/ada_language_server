@@ -275,7 +275,7 @@ export function parseGnatcovIndexXml(path: string): document_type {
         // to differentiate attributes from child nodes.
         attributeNamePrefix: '@_',
         isArray: (_, jPath) => {
-            return INDEX_XML_ARRAY_PATHS.indexOf(jPath) !== -1;
+            return typeof jPath === 'string' && INDEX_XML_ARRAY_PATHS.indexOf(jPath) !== -1;
         },
         trimValues: false,
         attributeValueProcessor: attributeValueProcessor,
@@ -326,7 +326,7 @@ export function parseGnatcovFileXml(path: string): source_type {
         // to differentiate attributes from child nodes.
         attributeNamePrefix: '@_',
         isArray: (_, jPath) => {
-            return SOURCE_XML_ARRAY_PATHS.indexOf(jPath) !== -1;
+            return typeof jPath === 'string' && SOURCE_XML_ARRAY_PATHS.indexOf(jPath) !== -1;
         },
         /**
          * By default, attribute values are trimmed from leading and trailing
@@ -599,7 +599,8 @@ export function parseCoberturaXml(filePath: string): CoberturaDocument {
     const options: Partial<X2jOptions> = {
         ignoreAttributes: false,
         attributeNamePrefix: '@_',
-        isArray: (_, jPath) => COBERTURA_XML_ARRAY_PATHS.indexOf(jPath) !== -1,
+        isArray: (_, jPath) =>
+            typeof jPath === 'string' && COBERTURA_XML_ARRAY_PATHS.indexOf(jPath) !== -1,
         trimValues: true,
         attributeValueProcessor: (name, value) => {
             if (

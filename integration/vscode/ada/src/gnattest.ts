@@ -313,7 +313,7 @@ async function parseGnatTestXml(): Promise<Root> {
         // to differentiate attributes from child nodes.
         attributeNamePrefix: '@_',
         isArray: (_, jPath) => {
-            return alwaysArray.indexOf(jPath) !== -1;
+            return typeof jPath === 'string' && alwaysArray.indexOf(jPath) !== -1;
         },
     };
     const parser = new XMLParser(options);
