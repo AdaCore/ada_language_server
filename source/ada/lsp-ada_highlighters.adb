@@ -36,16 +36,17 @@ package body LSP.Ada_Highlighters is
    --  A dedicated token type for unsupported tokens
 
    function Is_Ghost_Root_Node
-     (Node  : Libadalang.Analysis.Ada_Node'Class) return Boolean;
+     (Node : Libadalang.Analysis.Ada_Node'Class) return Boolean;
    --  Check if given node is a declaration and has ghost aspect
 
    type Is_Ghost_Root_Predicate is
-     new Libadalang.Iterators.Ada_Node_Predicate_Interface with null record;
+     new Libadalang.Iterators.Ada_Node_Predicate_Interface
+   with null record;
 
    overriding function Evaluate
      (Self : in out Is_Ghost_Root_Predicate;
-      Node : Libadalang.Analysis.Ada_Node) return Boolean is
-       (Is_Ghost_Root_Node (Node));
+      Node : Libadalang.Analysis.Ada_Node) return Boolean
+   is (Is_Ghost_Root_Node (Node));
 
    Is_Ghost_Root : Libadalang.Iterators.Ada_Node_Predicate;
 
@@ -71,13 +72,13 @@ package body LSP.Ada_Highlighters is
    function To_Int
      (Self : Ada_Highlighter'Class;
       Set  : Highlights_Holders.Modifier_Set) return Natural
-        with Inline;
+   with Inline;
    --  Cast set of modifiers to uinteger
 
-   Obsolescent     : Unbounded_Text_Type;
-   Ada_Package     : Unbounded_Text_Type;
-   System          : Unbounded_Text_Type;
-   Interfaces      : Unbounded_Text_Type;
+   Obsolescent : Unbounded_Text_Type;
+   Ada_Package : Unbounded_Text_Type;
+   System      : Unbounded_Text_Type;
+   Interfaces  : Unbounded_Text_Type;
 
    ------------------------
    -- Highlights_Holders --
@@ -102,18 +103,24 @@ package body LSP.Ada_Highlighters is
 
          Count : Langkit_Support.Token_Data_Handlers.Token_Index;
          None  : constant Semantic_Token :=
-           (Is_Set => False, Modifiers => (others => False));
+           (Is_Set    => False,
+            Modifiers => (others => False));
       begin
          if Libadalang.Common.Is_Trivia (First) then
-            First := Libadalang.Common.Next (First, Exclude_Trivia => True);
+            First :=
+              Libadalang.Common.Next
+                (First,
+                 Exclude_Trivia => True);
          end if;
 
          if Libadalang.Common.Is_Trivia (Last) then
-            Last := Libadalang.Common.Previous (Last, Exclude_Trivia => True);
+            Last :=
+              Libadalang.Common.Previous
+                (Last,
+                 Exclude_Trivia => True);
          end if;
 
-         if Libadalang.Common.No_Token in First | Last
-           or else Last < First
+         if Libadalang.Common.No_Token in First | Last or else Last < First
          then
             Self.First := 0;
             Self.Last := 0;
@@ -157,8 +164,9 @@ package body LSP.Ada_Highlighters is
          Value : LSP.Enumerations.SemanticTokenModifiers)
       is
          use type Langkit_Support.Token_Data_Handlers.Token_Index;
-         Index : constant Langkit_Support.Token_Data_Handlers.Token_Index'Base
-           := Libadalang.Common.Index (Token) - Self.First;
+         Index :
+           constant Langkit_Support.Token_Data_Handlers.Token_Index'Base :=
+             Libadalang.Common.Index (Token) - Self.First;
       begin
          if Libadalang.Common.Index (Token) in Self.First .. Self.Last then
             Self.Vector (Index).Modifiers (Value) := True;
@@ -188,7 +196,10 @@ package body LSP.Ada_Highlighters is
 
             exit when Token = To;
 
-            Token := Libadalang.Common.Next (Token, Exclude_Trivia => True);
+            Token :=
+              Libadalang.Common.Next
+                (Token,
+                 Exclude_Trivia => True);
          end loop;
       end Set_Token_Modifier;
 
@@ -202,8 +213,9 @@ package body LSP.Ada_Highlighters is
          Value : LSP.Enumerations.SemanticTokenTypes)
       is
          use type Langkit_Support.Token_Data_Handlers.Token_Index;
-         Index : constant Langkit_Support.Token_Data_Handlers.Token_Index'Base
-           := Libadalang.Common.Index (Token) - Self.First;
+         Index :
+           constant Langkit_Support.Token_Data_Handlers.Token_Index'Base :=
+             Libadalang.Common.Index (Token) - Self.First;
       begin
          if Libadalang.Common.Index (Token) not in Self.First .. Self.Last then
             null;  --  Token index is out of expected range, skip it
@@ -226,8 +238,7 @@ package body LSP.Ada_Highlighters is
       Document : not null LSP.Ada_Documents.Document_Access;
       Unit     : Libadalang.Analysis.Analysis_Unit;
       Tracer   : in out LSP.Tracers.Tracer'Class;
-      Span     : LSP.Structures.A_Range)
-      return LSP.Structures.Natural_Vector
+      Span     : LSP.Structures.A_Range) return LSP.Structures.Natural_Vector
    is
 
       First_Token : constant Libadalang.Common.Token_Reference :=
@@ -242,12 +253,18 @@ package body LSP.Ada_Highlighters is
 
       From_Token : constant Libadalang.Common.Token_Reference :=
         (if Libadalang.Common.Is_Trivia (First_Token)
-         then Libadalang.Common.Next (First_Token, Exclude_Trivia => True)
+         then
+           Libadalang.Common.Next
+             (First_Token,
+              Exclude_Trivia => True)
          else First_Token);
 
       To_Token : constant Libadalang.Common.Token_Reference :=
         (if Libadalang.Common.Is_Trivia (Last_Token)
-         then Libadalang.Common.Previous (Last_Token, Exclude_Trivia => True)
+         then
+           Libadalang.Common.Previous
+             (Last_Token,
+              Exclude_Trivia => True)
          else Last_Token);
 
       function Highlight_Node
@@ -270,17 +287,14 @@ package body LSP.Ada_Highlighters is
          ET : constant Token_Reference := Node.Token_End;
          KT : constant Ada_Node_Kind_Type := Node.Kind;
       begin
-         if ST > To_Token
-           or else From_Token > ET
-         then
+         if ST > To_Token or else From_Token > ET then
             --  Skip uninteresting nodes to speedup traversal
             return Libadalang.Common.Over;
          elsif Self.Token_Modifiers.Contains (documentation)
            and then Is_Ghost_Root_Node (Node)
          then
             --  Mark all tokens in a ghost element as 'documentation'
-            Holder.Set_Token_Modifier
-              (ST, ET, documentation);
+            Holder.Set_Token_Modifier (ST, ET, documentation);
          end if;
 
          case KT is
@@ -288,8 +302,7 @@ package body LSP.Ada_Highlighters is
                Self.Highlight_Name (Holder, Node.As_Name);
 
             when Libadalang.Common.Ada_Finally_Part =>
-               Self.Highlight_Token
-                  (Holder, ST, LSP.Enumerations.keyword);
+               Self.Highlight_Token (Holder, ST, LSP.Enumerations.keyword);
 
             when others =>
                null;
@@ -299,9 +312,7 @@ package body LSP.Ada_Highlighters is
       exception
          when E : Libadalang.Common.Property_Error =>
             if Highlighter_Debug.Is_Active then
-               Tracer.Trace_Exception
-                  (E,
-                   "In Highlight_Node at ");
+               Tracer.Trace_Exception (E, "In Highlight_Node at ");
 
                Tracer.Trace
                  (Langkit_Support.Text.Image (Node.Full_Sloc_Image));
@@ -310,14 +321,14 @@ package body LSP.Ada_Highlighters is
             return Libadalang.Common.Into;
       end Highlight_Node;
 
-      Root  : constant Libadalang.Analysis.Ada_Node :=
+      Root : constant Libadalang.Analysis.Ada_Node :=
         Libadalang.Analysis.Root (Unit);
 
-      Empty  : Boolean;
+      Empty : Boolean;
 
    begin
-      if Root.Is_Null or else
-        Libadalang.Common.No_Token in From_Token | To_Token
+      if Root.Is_Null
+        or else Libadalang.Common.No_Token in From_Token | To_Token
       then
          --  No tokens to highlight
          return LSP.Structures.Empty;
@@ -374,13 +385,14 @@ package body LSP.Ada_Highlighters is
       Token : Libadalang.Common.Token_Reference := From_Token;
    begin
       if Libadalang.Common.Is_Trivia (Token) then
-         Token := Libadalang.Common.Next (Token, Exclude_Trivia => True);
+         Token :=
+           Libadalang.Common.Next
+             (Token,
+              Exclude_Trivia => True);
       end if;
 
       --  Scan over all tokens and find a corresponding value in Holder
-      while Token /= No_Token
-        and then Token <= To_Token
-      loop
+      while Token /= No_Token and then Token <= To_Token loop
 
          declare
             Value : constant Highlights_Holders.Semantic_Token :=
@@ -392,8 +404,8 @@ package body LSP.Ada_Highlighters is
             declare
                use type Highlights_Holders.Modifier_Set;
 
-               Sloc_Range                                  : constant
-                 Langkit_Support.Slocs.Source_Location_Range :=
+               Sloc_Range :
+                 constant Langkit_Support.Slocs.Source_Location_Range :=
                    Libadalang.Common.Sloc_Range (Token_Data);
 
                Start : constant Langkit_Support.Slocs.Source_Location :=
@@ -401,43 +413,60 @@ package body LSP.Ada_Highlighters is
 
                --  TODO: Check whether Libadalang could provide this
                --  categorization.
-               Map : constant array (Libadalang.Common.Token_Kind) of
-                 LSP.Enumerations.SemanticTokenTypes :=
-                   --  Operators
-                   (Ada_Abs      | Ada_Divide   |
-                    Ada_Equal    | Ada_Gt       |
-                    Ada_Gte      | Ada_Lt       |
-                    Ada_Lte      | Ada_Minus    |
-                    Ada_Mult     | Ada_Notequal |
-                    Ada_Plus     | Ada_Power    |
-                    Ada_Target   | Ada_Mod      |
-                    Ada_Rem      | Ada_Xor     => operator,
+               Map :
+                 constant array (Libadalang.Common.Token_Kind)
+                 of LSP.Enumerations.SemanticTokenTypes :=
+               --  Operators
+                   (Ada_Abs
+                    | Ada_Divide
+                    | Ada_Equal
+                    | Ada_Gt
+                    | Ada_Gte
+                    | Ada_Lt
+                    | Ada_Lte
+                    | Ada_Minus
+                    | Ada_Mult
+                    | Ada_Notequal
+                    | Ada_Plus
+                    | Ada_Power
+                    | Ada_Target
+                    | Ada_Mod
+                    | Ada_Rem
+                    | Ada_Xor                 => operator,
 
                     --  Strings
-                    Ada_String              |
-                    Ada_Format_String_End   |
-                    Ada_Format_String_Start |
-                    Ada_Format_String_Mid   |
-                    Ada_Char  => LSP.Enumerations.string,
+                    Ada_String
+                    | Ada_Format_String_End
+                    | Ada_Format_String_Start
+                    | Ada_Format_String_Mid
+                    | Ada_Char                => LSP.Enumerations.string,
 
                     --  Numbers
-                    Ada_Decimal  | Ada_Integer => number,
+                    Ada_Decimal | Ada_Integer => number,
 
                     --  Comments
-                    Ada_Comment => comment,
+                    Ada_Comment               => comment,
 
                     --  Regular text
-                    Ada_Identifier  | Ada_Brack_Close |
-                    Ada_Brack_Open  | Ada_Arrow       |
-                    Ada_Assign      | Ada_Colon       |
-                    Ada_Comma       | Ada_Diamond     |
-                    Ada_Dot         | Ada_Doubledot   |
-                    Ada_Par_Close   | Ada_Par_Open    |
-                    Ada_Pipe        | Ada_Semicolon   |
-                    Ada_Tick        | Ada_Whitespace  => Skip,
+                    Ada_Identifier
+                    | Ada_Brack_Close
+                    | Ada_Brack_Open
+                    | Ada_Arrow
+                    | Ada_Assign
+                    | Ada_Colon
+                    | Ada_Comma
+                    | Ada_Diamond
+                    | Ada_Dot
+                    | Ada_Doubledot
+                    | Ada_Par_Close
+                    | Ada_Par_Open
+                    | Ada_Pipe
+                    | Ada_Semicolon
+                    | Ada_Tick
+                    | Ada_Whitespace          => Skip,
 
                     --  Assume the rest are keywords
-                    others                            => keyword);
+                    others                    => keyword);
 
                Mapped_Token : constant LSP.Enumerations.SemanticTokenTypes :=
                  Map (Libadalang.Common.Kind (Token_Data));
@@ -448,26 +477,26 @@ package body LSP.Ada_Highlighters is
                --  (lexical level) highlighter. Such highlighter is capable
                --  to highlight character escape sequences inside a string
                --  literal, or +/- before exponent in numeric literal, etc.
-               if Value.Is_Set or
-                 (Mapped_Token /= Skip and then
-                 Self.Token_Types.Contains (Mapped_Token) and then
-                 Value.Modifiers /= Highlights_Holders.Empty)
+               if Value.Is_Set
+                 or
+                   (Mapped_Token /= Skip
+                    and then Self.Token_Types.Contains (Mapped_Token)
+                    and then Value.Modifiers /= Highlights_Holders.Empty)
                then
-                  pragma Assert
-                    (Sloc_Range.End_Line = Sloc_Range.Start_Line);
+                  pragma Assert (Sloc_Range.End_Line = Sloc_Range.Start_Line);
 
                   --  deltaLine
                   Result.Append (uint (Start.Line - Last.Line));
                   --  deltaStartChar
                   Result.Append
                     (uint
-                       (Start.Column -
-                            (if Start.Line = Last.Line
-                             then Last.Column else 1)));
+                       (Start.Column
+                        - (if Start.Line = Last.Line
+                           then Last.Column
+                           else 1)));
                   --  length
                   Result.Append
-                    (uint
-                       (Sloc_Range.End_Column - Sloc_Range.Start_Column));
+                    (uint (Sloc_Range.End_Column - Sloc_Range.Start_Column));
                   --  tokenType
                   Result.Append
                     (Self.Token_Types
@@ -479,7 +508,10 @@ package body LSP.Ada_Highlighters is
                end if;
             end;
 
-            Token := Libadalang.Common.Next (Token, Exclude_Trivia => True);
+            Token :=
+              Libadalang.Common.Next
+                (Token,
+                 Exclude_Trivia => True);
          end;
       end loop;
    end Get_Result;
@@ -511,14 +543,15 @@ package body LSP.Ada_Highlighters is
       function Is_Dispatching_Call return Boolean;
       --  Return whether the given name denotes a dispatching call.
 
-      function To_Kind (Decl : Libadalang.Analysis.Basic_Decl)
-        return LSP.Enumerations.SemanticTokenTypes;
+      function To_Kind
+        (Decl : Libadalang.Analysis.Basic_Decl)
+         return LSP.Enumerations.SemanticTokenTypes;
 
-      function Has_Abstract (Decl : Libadalang.Analysis.Basic_Decl)
-        return Boolean;
+      function Has_Abstract
+        (Decl : Libadalang.Analysis.Basic_Decl) return Boolean;
 
-      function Is_Predefined (Decl : Libadalang.Analysis.Basic_Decl)
-        return Boolean;
+      function Is_Predefined
+        (Decl : Libadalang.Analysis.Basic_Decl) return Boolean;
 
       procedure Get_Variable_Modifiers
         (Decl        : Libadalang.Analysis.Basic_Decl;
@@ -531,15 +564,13 @@ package body LSP.Ada_Highlighters is
       -- Has_Abstract --
       ------------------
 
-      function Has_Abstract (Decl : Libadalang.Analysis.Basic_Decl)
-        return Boolean
-      is
+      function Has_Abstract
+        (Decl : Libadalang.Analysis.Basic_Decl) return Boolean is
       begin
          case Decl.Kind is
-            when Ada_Abstract_Formal_Subp_Decl |
-                 Ada_Abstract_Subp_Decl
-               =>
+            when Ada_Abstract_Formal_Subp_Decl | Ada_Abstract_Subp_Decl =>
                return True;
+
             when others =>
                return False;
          end case;
@@ -598,8 +629,8 @@ package body LSP.Ada_Highlighters is
               and then Parent.As_Call_Expr.F_Name = Node.As_Name
             then
                begin
-                  return Parent.As_Call_Expr.F_Name.P_Is_Dispatching_Call
-                    (True);
+                  return
+                    Parent.As_Call_Expr.F_Name.P_Is_Dispatching_Call (True);
                exception
                   when Libadalang.Common.Property_Error =>
                      return False;
@@ -614,8 +645,8 @@ package body LSP.Ada_Highlighters is
       -- Is_Predefined --
       -------------------
 
-      function Is_Predefined (Decl : Libadalang.Analysis.Basic_Decl)
-        return Boolean
+      function Is_Predefined
+        (Decl : Libadalang.Analysis.Basic_Decl) return Boolean
       is
 
          function Is_Synthetic
@@ -627,7 +658,8 @@ package body LSP.Ada_Highlighters is
             Std  : constant String := "__standard";
             File : constant String := Node.Unit.Get_Filename;
          begin
-            return File'Length >= Std'Length
+            return
+              File'Length >= Std'Length
               and then File (File'Last - Std'Length + 1 .. File'Last) = Std;
          end Is_Synthetic;
 
@@ -636,6 +668,7 @@ package body LSP.Ada_Highlighters is
       begin
          if Is_Synthetic (Decl) then
             return True;  --  In Standard package
+
          end if;
 
          while not Name.Is_Null and then Name.Kind = Ada_Dotted_Name loop
@@ -644,9 +677,10 @@ package body LSP.Ada_Highlighters is
 
          if not Name.Is_Null
            and then Name.Kind = Ada_Identifier
-           and then (Name.P_Name_Is (Ada_Package)
-                     or Name.P_Name_Is (System)
-                     or Name.P_Name_Is (Interfaces))
+           and then
+             (Name.P_Name_Is (Ada_Package)
+              or Name.P_Name_Is (System)
+              or Name.P_Name_Is (Interfaces))
          then
             return True;
          else
@@ -658,8 +692,9 @@ package body LSP.Ada_Highlighters is
       -- To_Kind --
       -------------
 
-      function To_Kind (Decl : Libadalang.Analysis.Basic_Decl)
-        return LSP.Enumerations.SemanticTokenTypes is
+      function To_Kind
+        (Decl : Libadalang.Analysis.Basic_Decl)
+         return LSP.Enumerations.SemanticTokenTypes is
       begin
          case Decl.Kind is
             when Libadalang.Common.Ada_Basic_Subp_Decl =>
@@ -668,6 +703,7 @@ package body LSP.Ada_Highlighters is
                else
                   return a_function;
                end if;
+
             when Libadalang.Common.Ada_Base_Type_Decl =>
                begin
                   if Decl.Kind = Ada_Single_Task_Type_Decl then
@@ -694,18 +730,25 @@ package body LSP.Ada_Highlighters is
                case Ada_Base_Formal_Param_Decl'(Decl.Kind) is
                   when Ada_Component_Decl =>
                      return property;
+
                   when Ada_Discriminant_Spec =>
                      return typeParameter;
+
                   when Ada_Param_Spec =>
                      return parameter;
+
                   when Ada_Generic_Formal_Obj_Decl =>
                      return variable;
+
                   when Ada_Generic_Formal_Package =>
                      return namespace;
+
                   when Ada_Generic_Formal_Subp_Decl =>
                      return a_function;
+
                   when Ada_Generic_Formal_Type_Decl =>
                      return a_type;  --  class/enum/interface/struct...?
+
                   when Ada_Synthetic_Formal_Param_Decl =>
                      --  Synthetic nodes do not correspond to source text
                      return Skip;
@@ -718,7 +761,7 @@ package body LSP.Ada_Highlighters is
                begin
                   declare
                      Spec : constant Libadalang.Analysis.Basic_Decl :=
-                     Decl.As_Body_Node.P_Decl_Part (True);
+                       Decl.As_Body_Node.P_Decl_Part (True);
                   begin
                      if not Spec.Is_Null then
                         --  If there's a spec, use it to determine the kind
@@ -737,68 +780,97 @@ package body LSP.Ada_Highlighters is
                case Ada_Body_Node'(Decl.Kind) is
                   when Ada_Accept_Stmt_Body =>
                      return Skip;
+
                   when Ada_Base_Subp_Body =>
                      return a_function;
+
                   when Ada_Package_Body_Stub =>
                      return namespace;
+
                   when Ada_Protected_Body_Stub =>
                      return variable;
+
                   when Ada_Subp_Body_Stub =>
                      return a_function;
+
                   when Ada_Task_Body_Stub =>
                      return variable;
+
                   when Ada_Entry_Body =>
                      return variable;
+
                   when Ada_Package_Body =>
                      return namespace;
+
                   when Ada_Protected_Body =>
                      return variable;
+
                   when Ada_Task_Body =>
                      return variable;
                end case;
 
             when Ada_Entry_Index_Spec =>
                return variable;
+
             when Ada_Exception_Decl =>
                return a_type;
+
             when Ada_Exception_Handler =>
                return variable;
+
             when Ada_Object_Decl =>
                return variable;
+
             when Ada_For_Loop_Var_Decl =>
                return variable;
+
             when Ada_Generic_Package_Decl =>
                return namespace;
+
             when Ada_Generic_Subp_Decl =>
                return a_function;
+
             when Ada_Generic_Package_Instantiation =>
                return namespace;
+
             when Ada_Generic_Subp_Instantiation =>
                return a_function;
+
             when Ada_Generic_Package_Renaming_Decl =>
                return namespace;
+
             when Ada_Generic_Subp_Renaming_Decl =>
                return a_function;
+
             when Ada_Named_Stmt_Decl =>
                return namespace;
+
             when Ada_Label_Decl =>
                return namespace;
+
             when Ada_Number_Decl =>
                return number;
+
             when Ada_Package_Renaming_Decl =>
                return namespace;
+
             when Ada_Single_Protected_Decl =>
                return variable;
+
             when Ada_Single_Task_Decl =>
                return variable;
+
             when Ada_Extended_Return_Stmt_Object_Decl =>
                return variable;
+
             when Ada_Abstract_State_Decl
                | Ada_Paren_Abstract_State_Decl
                | Ada_Multi_Abstract_State_Decl =>
                return macro;
+
             when Ada_No_Type_Object_Renaming_Decl =>
                return variable;
+
             when others =>
                return Skip;
          end case;
@@ -828,10 +900,12 @@ package body LSP.Ada_Highlighters is
                  or else Parent.Kind in Ada_Entry_Body
                then
                   if not Only_Global
-                    and then Compare
-                      (Laltools.Common.Get_Enclosing_Declarative_Part
-                         (Node).Sloc_Range,
-                       Decl.Sloc_Range.Start_Sloc) = Inside
+                    and then
+                      Compare
+                        (Laltools.Common.Get_Enclosing_Declarative_Part (Node)
+                           .Sloc_Range,
+                         Decl.Sloc_Range.Start_Sloc)
+                      = Inside
                   then
                      Highlight_Token (Node.Token_Start, localVariable);
                   end if;
@@ -849,12 +923,14 @@ package body LSP.Ada_Highlighters is
             when Ada_Generic_Formal_Obj_Decl =>
                Investigate_Variable;
 
-            when Ada_Entry_Index_Spec | Ada_Object_Decl |
-                 Ada_Single_Protected_Decl | Ada_Single_Task_Decl =>
+            when Ada_Entry_Index_Spec
+               | Ada_Object_Decl
+               | Ada_Single_Protected_Decl
+               | Ada_Single_Task_Decl =>
                Investigate_Variable;
 
-            when Ada_For_Loop_Var_Decl |
-                 Ada_Extended_Return_Stmt_Object_Decl =>
+            when Ada_For_Loop_Var_Decl | Ada_Extended_Return_Stmt_Object_Decl
+            =>
                Highlight_Token (Node.Token_Start, localVariable);
 
             when others =>
@@ -877,9 +953,9 @@ package body LSP.Ada_Highlighters is
       -------------------------
 
       procedure Highlight_Modifiers (Context : Modifier_Context) is
-         Defining_Modifier : LSP.Enumerations.SemanticTokenModifiers :=
+         Defining_Modifier        : LSP.Enumerations.SemanticTokenModifiers :=
            declaration;
-         Canonical_Part_Known : Boolean := False;
+         Canonical_Part_Known     : Boolean := False;
          Variable_Modifiers_Known : Boolean := False;
          --  Some supported modifiers share a query. Cache its result within
          --  this call so that requesting both does not repeat the work.
@@ -931,8 +1007,10 @@ package body LSP.Ada_Highlighters is
                           (Decl,
                            Only_Global =>
                              not Self.Token_Modifiers.Contains (localVariable)
-                             or else Laltools.Common.Find_First_Common_Parent
-                               (Decl, Node, True) = Decl);
+                             or else
+                               Laltools.Common.Find_First_Common_Parent
+                                 (Decl, Node, True)
+                               = Decl);
                      end if;
 
                   when readonly =>
@@ -975,8 +1053,11 @@ package body LSP.Ada_Highlighters is
                end if;
             exception
                when Property_Error =>
-                  if Modifier in globalVariable | localVariable |
-                    an_abstract | defaultLibrary
+                  if Modifier
+                     in globalVariable
+                      | localVariable
+                      | an_abstract
+                      | defaultLibrary
                   then
                      --  Stop processing this name, keeping tokens already
                      --  emitted. Highlight_Node catches the error and lets
@@ -1002,8 +1083,11 @@ package body LSP.Ada_Highlighters is
          Highlight_Token (Node.Token_Start, readonly);
 
          return;
-      elsif Node.Kind not in Ada_Identifier | Ada_String_Literal |
-        Ada_Dotted_Name | Ada_End_Name
+      elsif Node.Kind
+            not in Ada_Identifier
+                 | Ada_String_Literal
+                 | Ada_Dotted_Name
+                 | Ada_End_Name
       then
          --  Highlight identifiers, operator symbols, defining and end names
          return;
@@ -1035,7 +1119,7 @@ package body LSP.Ada_Highlighters is
          return;
       else
          Failsafe_Decl := Node.P_Failsafe_Referenced_Decl (True);
-         Def :=  Libadalang.Analysis.Defining_Name (Failsafe_Decl.Def_Name);
+         Def := Libadalang.Analysis.Defining_Name (Failsafe_Decl.Def_Name);
       end if;
 
       --  Occurrence modifiers do not require a resolved declaration. They
@@ -1059,6 +1143,15 @@ package body LSP.Ada_Highlighters is
          end if;
       elsif Node.Kind = Ada_String_Literal then
          return;  --  This is not an operator symbol, so do nothing
+
+      elsif Node.Kind = Ada_Identifier then
+         declare
+            P : constant Libadalang.Analysis.Ada_Node := Node.Parent;
+         begin
+            if not P.Is_Null and then P.Kind = Ada_Aspect_Assoc then
+               Highlight_Token (Node.Token_Start, decorator);
+            end if;
+         end;
       end if;
 
       if Node.P_Is_Operator_Name then
@@ -1150,7 +1243,7 @@ package body LSP.Ada_Highlighters is
       --  Update Legend.tokenModifiers if client understands given Kind
 
       function "+" (Source : Wide_Wide_String) return Unbounded_Text_Type
-        renames Ada.Strings.Wide_Wide_Unbounded.To_Unbounded_Wide_Wide_String;
+      renames Ada.Strings.Wide_Wide_Unbounded.To_Unbounded_Wide_Wide_String;
 
       procedure Append_Modifier
         (Kind  : LSP.Enumerations.SemanticTokenModifiers;
@@ -1168,19 +1261,23 @@ package body LSP.Ada_Highlighters is
             --  modifiers to preserve the order of error recovery.
             case Kind is
                when declaration | definition =>
-                  Self.Supported_Modifiers
-                    (Defining_Name_Modifiers).Append (Kind);
+                  Self.Supported_Modifiers (Defining_Name_Modifiers).Append
+                    (Kind);
+
                when modification | dispatchingCall =>
                   Self.Supported_Modifiers (Name_Modifiers).Append (Kind);
+
                when globalVariable | localVariable =>
-                  Self.Supported_Modifiers
-                    (Declaration_Modifiers).Prepend (Kind);
+                  Self.Supported_Modifiers (Declaration_Modifiers).Prepend
+                    (Kind);
+
                when documentation =>
                   --  This modifier is applied to whole syntax subtrees.
                   null;
+
                when others =>
-                  Self.Supported_Modifiers
-                    (Declaration_Modifiers).Append (Kind);
+                  Self.Supported_Modifiers (Declaration_Modifiers).Append
+                    (Kind);
             end case;
          end if;
       end Append_Modifier;
@@ -1223,6 +1320,7 @@ package body LSP.Ada_Highlighters is
       Append_Type (number, "number");
       --  Append_Type (regexp, "regexp");
       Append_Type (operator, "operator");
+      Append_Type (decorator, "decorator");
 
       Append_Modifier (declaration, "declaration");
       Append_Modifier (definition, "definition");
@@ -1240,7 +1338,7 @@ package body LSP.Ada_Highlighters is
 
       Obsolescent := +"Obsolescent";
       Ada_Package := +"Ada";
-      System      := +"System";
+      System := +"System";
       Interfaces := +"Interfaces";
 
       Is_Ghost_Root.Set (Is_Ghost_Root_Predicate'(null record));
@@ -1257,10 +1355,7 @@ package body LSP.Ada_Highlighters is
       Ignore : Boolean;
    begin
       Highlights_Holders.Initialize
-        (Holder.Value,
-         Unit.First_Token,
-         Unit.Last_Token,
-         Ignore);
+        (Holder.Value, Unit.First_Token, Unit.Last_Token, Ignore);
    end Initialize;
 
    ------------------------
@@ -1268,7 +1363,7 @@ package body LSP.Ada_Highlighters is
    ------------------------
 
    function Is_Ghost_Root_Node
-     (Node  : Libadalang.Analysis.Ada_Node'Class) return Boolean is
+     (Node : Libadalang.Analysis.Ada_Node'Class) return Boolean is
    begin
       case Node.Kind is
          when Libadalang.Common.Ada_Basic_Decl =>
@@ -1278,10 +1373,12 @@ package body LSP.Ada_Highlighters is
             begin
                return not Name.Is_Null and then Name.P_Is_Ghost_Code;
             end;
+
          when Libadalang.Common.Ada_Aspect_Spec =>
             --  Mark all aspects as a ghost code, because most of aspects
             --  are contract specifications.
             return True;
+
          when others =>
             return False;
       end case;
@@ -1301,8 +1398,7 @@ package body LSP.Ada_Highlighters is
       use Libadalang.Iterators;
 
       Result : Libadalang.Iterators.Ada_Node_Predicate :=
-        Kind_In (Ada_Name'First, Ada_Name'Last)
-          or Kind_Is (Ada_Finally_Part);
+        Kind_In (Ada_Name'First, Ada_Name'Last) or Kind_Is (Ada_Finally_Part);
    begin
       if Self.Token_Modifiers.Contains (LSP.Enumerations.documentation) then
          --  Ghost code uses the LSP 'documentation' modifier. Do not inspect
