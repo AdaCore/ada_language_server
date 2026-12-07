@@ -3,7 +3,7 @@ with Ada.Text_IO;
 
 package body A is
 
-   C : Boolean := True;
+   C : Boolean := True with Convention => C;
 
    -----------
    -- Print --

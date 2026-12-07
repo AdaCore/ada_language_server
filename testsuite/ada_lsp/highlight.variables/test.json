@@ -45,7 +45,8 @@
                            "comment",
                            "string",
                            "number",
-                           "operator"
+                           "operator",
+                           "decorator"
                         ],
                         "tokenModifiers": [
                            "declaration",
@@ -140,7 +141,7 @@
                   "uri": "$URI{a.adb}",
                   "languageId": "Ada",
                   "version": 0,
-                  "text": "\nwith Ada.Text_IO;\n\npackage body A is\n\n   C : Boolean := True;\n\n   -----------\n   -- Print --\n   -----------\n\n   procedure Print is\n      B : Boolean := True;\n\n   begin\n      Ada.Text_IO.Put_Line (B'Img & C'Img);\n   end Print;\n\nend A;\n"
+                  "text": "\nwith Ada.Text_IO;\n\npackage body A is\n\n   C : Boolean := True with Convention => C;\n\n   -----------\n   -- Print --\n   -----------\n\n   procedure Print is\n      B : Boolean := True;\n\n   begin\n      Ada.Text_IO.Put_Line (B'Img & C'Img);\n   end Print;\n\nend A;\n"
                }
             }
          },
@@ -213,6 +214,21 @@
                      4,
                      10,
                      264,
+                     0,
+                     5,
+                     4,
+                     12,
+                     128,
+                     0,
+                     5,
+                     10,
+                     18,
+                     128,
+                     0,
+                     14,
+                     1,
+                     18,
+                     128,
                      6,
                      13,
                      5,
@@ -268,7 +284,7 @@
                      1,
                      0,
                      2
-                  ]
+                     ]
                }
             }
          ]
