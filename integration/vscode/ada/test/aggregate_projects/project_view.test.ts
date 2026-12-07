@@ -85,7 +85,7 @@ suite('Project View', function () {
 
         // Reset view settings to defaults to avoid affecting subsequent tests.
         provider?.setMode(ProjectViewMode.FILES);
-        provider?.setViewSettings(false, false, false, ProjectViewSortOrder.NAME_ASCENDING);
+        provider?.setViewSettings(false, false, false, ProjectViewSortOrder.NAME_ASCENDING, false);
     });
 
     test('Open project file command updates ada.projectFile', async () => {
@@ -624,6 +624,7 @@ suite('Project View', function () {
             ({
                 get: <T>(key: string, defaultValue: T): T => {
                     if (key === 'projectView.flatMode') return true as unknown as T;
+                    if (key === 'projectView.hierarchicalDirectories') return true as unknown as T;
                     if (key === 'projectView.showObjectDirectories') return true as unknown as T;
                     if (key === 'projectView.showRuntimeFiles') return false as unknown as T;
                     return defaultValue;
@@ -638,6 +639,11 @@ suite('Project View', function () {
                 provider.flatMode,
                 true,
                 'flatMode should be initialised from VS Code configuration',
+            );
+            assert.strictEqual(
+                provider.hierarchicalDirectories,
+                true,
+                'Hierarchical directories should be read from VS Code configuration',
             );
             assert.strictEqual(
                 provider.showObjectDirs,
@@ -705,6 +711,35 @@ suite('Project View', function () {
                 `Item '${String(item.label)}' should be SUB_PROJECT in flat mode`,
             );
         }
+    });
+
+    test('Hierarchical Directories nests source directories even in Flat Mode', () => {
+        const provider = getProjectViewProvider();
+        const project = 'Limited_Project';
+        const order = ProjectViewSortOrder.NAME_ASCENDING;
+        provider.setMode(ProjectViewMode.FILES);
+        provider.setViewSettings(true, false, false, order, true);
+
+        // The project declares its own directory as well as lib and units.
+        assertChildLabels(provider, ['.'], project);
+        assertChildLabels(provider, ['lib', 'units'], project, '.');
+
+        provider.setFilter('helper.c');
+        assertChildLabels(provider, ['units'], project, '.');
+        assertChildLabels(provider, ['helper.c'], project, '.', 'units');
+
+        // Reveal must use the same parent chain as browsing.
+        const file = provider.findSourceFileItem(getWsUri('units', 'helper.c'));
+        assert.ok(file);
+        const units = provider.getParent(file);
+        assert.ok(units);
+        assert.strictEqual(units.id, findTreeItem(provider, project, '.', 'units').id);
+        assert.strictEqual(provider.getParent(units)?.id, findTreeItem(provider, project, '.').id);
+
+        provider.setFilter('');
+        provider.setViewSettings(true, false, false, order, false);
+        assertChildLabels(provider, ['pkg.ads'], project, 'lib');
+        assert.strictEqual(provider.getParent(units)?.id, findTreeItem(provider, project).id);
     });
 
     /**

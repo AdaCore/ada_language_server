@@ -45,6 +45,7 @@ function readViewSettingsFromConfig() {
     return {
         mode: config.get<ProjectViewMode>('projectView.mode', ProjectViewMode.FILES),
         flatMode: config.get<boolean>('projectView.flatMode', false),
+        hierarchicalDirectories: config.get<boolean>('projectView.hierarchicalDirectories', false),
         showObjectDirs: config.get<boolean>('projectView.showObjectDirectories', false),
         showRuntimeFiles: config.get<boolean>('projectView.showRuntimeFiles', false),
         sortOrder:
@@ -75,6 +76,8 @@ export class ProjectViewProvider
 
     /** When true, all projects are shown as a flat list instead of a hierarchy */
     public flatMode = false;
+    /** Nest source directories independently of the project layout. */
+    public hierarchicalDirectories = false;
     /** When true, object directories are shown as children of each project */
     public showObjectDirs = false;
     /** When true, the runtime project (if returned by the server) is shown */
@@ -180,12 +183,20 @@ export class ProjectViewProvider
         showObjectDirs: boolean,
         showRuntimeFiles: boolean,
         sortOrder = this.sortOrder,
+        hierarchicalDirectories = this.hierarchicalDirectories,
     ): void {
         this.flatMode = flatMode;
+        this.hierarchicalDirectories = hierarchicalDirectories;
         this.showObjectDirs = showObjectDirs;
         this.showRuntimeFiles = showRuntimeFiles;
         this.sortOrder = sortOrder;
-        this.fileTree.setViewSettings(flatMode, showObjectDirs, showRuntimeFiles, sortOrder);
+        this.fileTree.setViewSettings(
+            flatMode,
+            showObjectDirs,
+            showRuntimeFiles,
+            sortOrder,
+            hierarchicalDirectories,
+        );
         this.refreshUnitTree();
         this._onDidChangeTreeData.fire();
     }
@@ -201,6 +212,7 @@ export class ProjectViewProvider
             settings.showObjectDirs,
             settings.showRuntimeFiles,
             settings.sortOrder,
+            settings.hierarchicalDirectories,
         );
         this.setMode(
             settings.mode === ProjectViewMode.UNIT_HIERARCHY

@@ -439,6 +439,12 @@
                         "default": false,
                         "description": "Show all projects as a flat list instead of a hierarchy in the Project view."
                     },
+                    "ada.projectView.hierarchicalDirectories": {
+                        "scope": "window",
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Nest source directories within each project in the Files layout. This also applies in Flat Mode."
+                    },
                     "ada.projectView.showObjectDirectories": {
                         "scope": "window",
                         "type": "boolean",
