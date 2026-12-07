@@ -120,7 +120,7 @@ include:
 bundle-file-generation-from-variables:
   services:
     - cpu:1
-    - image:e3-node
+    - image:e3
   before_script:
     - !reference [.bundle-file-generation-template, before_script]
     - npm --prefix integration/vscode/ada install --package-lock-only --ignore-scripts --no-audit
