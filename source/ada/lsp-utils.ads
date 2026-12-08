@@ -57,8 +57,7 @@ package LSP.Utils is
 
    function Get_Decl_Kind
      (Node         : Libadalang.Analysis.Basic_Decl;
-      Ignore_Local : Boolean := False)
-      return LSP.Enumerations.SymbolKind;
+      Ignore_Local : Boolean := False) return LSP.Enumerations.SymbolKind;
    --  Return a LSP SymbolKind for the given Libadalang Basic_Decl
    --  When Ignore_Local it will return Is_Null for all local objects like
    --  variables.
@@ -84,8 +83,8 @@ package LSP.Utils is
    --  Return True if Left and Right ranges overlap.
 
    function In_Range
-     (Position : LSP.Structures.Position; Span : LSP.Structures.A_Range)
-      return Boolean;
+     (Position : LSP.Structures.Position;
+      Span     : LSP.Structures.A_Range) return Boolean;
    --  Return True when Position is contained in Span's range.
 
    function Get_Location
@@ -105,9 +104,15 @@ package LSP.Utils is
    --  to convert LAL's Source_Location_Range to LSP's Range. Consider to
    --  use Document.To_LSP_Range instead, or add necessary wrapper.
 
+   function Is_Complete_Name (Name : Libadalang.Analysis.Name) return Boolean;
+   --  Return False for a missing name or a dotted name with no final part.
+
    function Is_Synthetic
      (Node : Libadalang.Analysis.Ada_Node'Class) return Boolean;
    --  Check if Node is in a synthetic file (like "__standard").
+
+   function Is_Type_Name (Name : Libadalang.Analysis.Name) return Boolean;
+   --  Whether Name denotes a type. Return False if it cannot be resolved.
 
    procedure Format_Vector
      (Cmd      : Standard.Utils.Command_Lines.Command_Line;
@@ -152,25 +157,25 @@ package LSP.Utils is
    --  Convert a GPR2 message level into a LSP diagnostic severity.
 
    function To_Virtual_File
-     (Value : VSS.Strings.Virtual_String) return GNATCOLL.VFS.Virtual_File is
-     (GNATCOLL.VFS.Create_From_UTF8
-        (VSS.Strings.Conversions.To_UTF_8_String (Value)));
+     (Value : VSS.Strings.Virtual_String) return GNATCOLL.VFS.Virtual_File
+   is (GNATCOLL.VFS.Create_From_UTF8
+         (VSS.Strings.Conversions.To_UTF_8_String (Value)));
    --  Cast Virtual_String to Virtual_File
 
    function To_Virtual_String
-     (Value : GNATCOLL.VFS.Virtual_File) return VSS.Strings.Virtual_String is
-     (VSS.Strings.Conversions.To_Virtual_String (Value.Display_Full_Name));
+     (Value : GNATCOLL.VFS.Virtual_File) return VSS.Strings.Virtual_String
+   is (VSS.Strings.Conversions.To_Virtual_String (Value.Display_Full_Name));
    --  Cast Virtual_File to Virtual_String
 
    function To_Virtual_String
-     (Path : GPR2.Path_Name.Object) return VSS.Strings.Virtual_String is
-     (VSS.Strings.Conversions.To_Virtual_String (String (Path.Value)));
+     (Path : GPR2.Path_Name.Object) return VSS.Strings.Virtual_String
+   is (VSS.Strings.Conversions.To_Virtual_String (String (Path.Value)));
    --  Cast GPR2.Path_Name.Object to Virtual_String
 
-   function Remove_Quote (S : String) return String is
-     (if S'Length >= 2 and then S (S'First) = '"' and then S (S'Last) = '"'
-      then S (S'First + 1 .. S'Last - 1)
-      else S);
+   function Remove_Quote (S : String) return String
+   is (if S'Length >= 2 and then S (S'First) = '"' and then S (S'Last) = '"'
+       then S (S'First + 1 .. S'Last - 1)
+       else S);
    --  Remove leading & trailing '"' (useful for string tokens)
 
    function To_Documentation
@@ -185,9 +190,10 @@ package LSP.Utils is
 
 private
 
-   function Is_Empty_Range (Value : LSP.Structures.A_Range) return Boolean is
-     (Value.an_end.line < Value.start.line
-      or (Value.an_end.line = Value.start.line
-        and Value.an_end.character <= Value.start.character));
+   function Is_Empty_Range (Value : LSP.Structures.A_Range) return Boolean
+   is (Value.an_end.line < Value.start.line
+       or
+         (Value.an_end.line = Value.start.line
+          and Value.an_end.character <= Value.start.character));
 
 end LSP.Utils;

@@ -24,6 +24,7 @@ with LSP.Ada_Completions.Generic_Assoc;
 with LSP.Ada_Completions.Generic_Assoc_Utils;
 use LSP.Ada_Completions.Generic_Assoc_Utils;
 with LSP.Enumerations;
+with LSP.Utils;
 
 with VSS.Strings.Conversions;
 with Langkit_Support.Slocs;
@@ -830,40 +831,30 @@ package body LSP.Ada_Completions.Parameters is
       Filter_Signatures : LSP.Structures.SignatureHelpContext_Optional :=
         (Is_Set => False);
    begin
-      --  Special handling of typecast
-      declare
-         Call_Node : constant Libadalang.Analysis.Call_Expr :=
-           Get_Call_Expr (Node);
-      begin
-         if not Call_Node.Is_Null then
-            declare
-               Name_Node : constant Libadalang.Analysis.Name :=
-                 Call_Node.As_Call_Expr.F_Name;
-            begin
-               if not Name_Node.P_Name_Designated_Type.Is_Null
-                 --  Do we have the previous signatures?
-                 and then Prev_Signatures.Is_Set
-                 and then Prev_Signatures.Value.activeSignatureHelp.Is_Set
-               then
-                  --  typecast inside previous signatures => keep them
-                  Res := Prev_Signatures.Value.activeSignatureHelp.Value;
-                  return;
-               end if;
-            end;
-         end if;
-      end;
-
       if Prev_Signatures.Is_Set
-        and then Prev_Signatures.Value.isRetrigger
         and then Prev_Signatures.Value.activeSignatureHelp.Is_Set
-        and then
-          (Prev_Signatures.Value.triggerKind
-           /= LSP.Enumerations.TriggerCharacter
-           --  Adding a ',' will not add new results only filter the previous
-           or else Prev_Signatures.Value.triggerCharacter = ",")
       then
-         --  At this point, we are filtering the previous signatures
-         Filter_Signatures := Prev_Signatures;
+         declare
+            Call_Node : constant Call_Expr := Get_Call_Expr (Node);
+         begin
+            if not Call_Node.Is_Null
+              and then LSP.Utils.Is_Type_Name (Call_Node.F_Name)
+            then
+               --  Keep showing the previous signatures inside a conversion.
+               Res := Prev_Signatures.Value.activeSignatureHelp.Value;
+               return;
+            end if;
+         end;
+
+         --  Typing a comma only filters the previous signatures.
+         if Prev_Signatures.Value.isRetrigger
+           and then
+             (Prev_Signatures.Value.triggerKind
+              /= LSP.Enumerations.TriggerCharacter
+              or else Prev_Signatures.Value.triggerCharacter = ",")
+         then
+            Filter_Signatures := Prev_Signatures;
+         end if;
       end if;
 
       Call_Expr_Completion.Propose_Signatures
@@ -936,19 +927,18 @@ package body LSP.Ada_Completions.Parameters is
          end if;
       end if;
 
-      --  Find the nearest Call_Expr node in the parents or itself
+      --  Skip unfinished calls like Pkg.(X) and use the enclosing call.
       while not Cur_Node.Is_Null loop
-         exit when Cur_Node.Kind in Ada_Call_Expr_Range;
+         if Cur_Node.Kind in Ada_Call_Expr_Range
+           and then LSP.Utils.Is_Complete_Name (Cur_Node.As_Call_Expr.F_Name)
+         then
+            return Cur_Node.As_Call_Expr;
+         end if;
 
          Cur_Node := Cur_Node.Parent;
       end loop;
 
-      --  At this point we have null or a Call_Expr
-      if Cur_Node.Is_Null then
-         return No_Call_Expr;
-      else
-         return Cur_Node.As_Call_Expr;
-      end if;
+      return No_Call_Expr;
    end Get_Call_Expr;
 
 end LSP.Ada_Completions.Parameters;
