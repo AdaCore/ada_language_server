@@ -13,7 +13,7 @@ def build_(qualifier={}):
 
 def test_als_(qualifier={}):
     with defaults(qualifier=qualifier):
-        # Install the component built in the preceding CI build job
+        # Install the component built by CI
         anod_install("als")
         anod_test("als")
 
@@ -27,7 +27,7 @@ def test_als_cov_(qualifier={}):
 
 def test_vscode_extension_(qualifier={}):
     component_qual = qualifier | vscode_qual
-    # Install the component built in the preceding CI build job
+    # Install the component built by CI
     anod_install("vscode-extension", qualifier=component_qual)
     anod_test("vscode-extension", qualifier=component_qual | {"coverage": True})
 
@@ -38,6 +38,12 @@ def build_test_gs_(qualifier={}):
         anod_install("als")
         # Test gps. This will automatically rebuild gps based on the ALS changes
         anod_test("gps")
+
+
+def build_and_test():
+    build_()
+    test_als_()
+    test_vscode_extension_()
 
 
 # Edge

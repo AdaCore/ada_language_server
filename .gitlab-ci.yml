@@ -56,6 +56,24 @@ include:
       disk: 80
       windows: false
 
+  # Standalone Windows builds and tests for ALS and the VS Code extension
+  - component: $CI_SERVER_FQDN/eng/gitlab-templates/test@~latest
+    inputs:
+      job-name: build-and-test
+      # Use the default (non-edge) plan without relying on ACI_TRACK.
+      anod-args: run build_and_test
+      image: systemgtk
+      disk: 80
+      windows: true
+      windows-cpus: 8
+      windows-mem: 16
+      save-anod-logs: true
+      stage: optional
+      rules:
+        - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+          when: manual
+          allow_failure: true
+
   # Testing of the ALS with coverage
   - component: $CI_SERVER_FQDN/eng/gitlab-templates/test@~latest
     inputs:
@@ -286,14 +304,20 @@ vscode-extension:linux:
       - anod-logs/
       - coverage/cobertura-coverage.xml
 
-als:windows:
+# The test component creates a Linux job by default; windows: true adds a
+# Windows job alongside it. Override only this Linux variant so the new
+# manual job is Windows-only and the existing Linux jobs are unchanged.
+build-and-test:linux:
+  rules:
+    - when: never
+
+build-and-test:windows:
+  # This job builds its own components, so don't depend on build:windows.
+  needs: []
   variables:
     # In GitLab CI tests timeout more often on Windows, so we multiply
     # testsuite timeouts by the following factor
     ALS_WAIT_FACTOR: "2"
-
-vscode-extension:windows:
-  variables:
     MOCHA_TIMEOUT: "30000"
 
 integration-testsuite:windows:
