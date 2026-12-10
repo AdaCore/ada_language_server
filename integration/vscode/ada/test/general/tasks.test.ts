@@ -659,10 +659,13 @@ suite('Task diagnostics', function () {
         /**
          * Run a task that dumps some compiler messages contained in the specified file.
          */
+        const messagesPath = path.join('main_with_problem', fileName);
         const def: SimpleTaskDef = {
             type: 'ada',
-            command: isWindows ? 'type' : 'cat',
-            args: ['main_with_problem' + path.sep + fileName],
+            // Run 'type' on Windows to dump the file contents,
+            // and 'cat' on Linux/macOS
+            command: isWindows ? 'cmd.exe' : 'cat',
+            args: isWindows ? ['/d', '/c', 'type', messagesPath] : [messagesPath],
         };
         const task = new vscode.Task(
             def,
@@ -675,7 +678,7 @@ suite('Task diagnostics', function () {
         assert(resolved);
         assert(resolved.execution);
 
-        const execStatus: number | undefined = await runTaskAndGetResult(resolved);
+        assert.strictEqual(await runTaskAndGetResult(resolved), 0);
 
         if (isWindows && projectDiagnosticsEnabled) {
             /**
