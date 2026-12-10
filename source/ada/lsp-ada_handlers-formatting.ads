@@ -31,17 +31,24 @@ with VSS.Strings;
 
 package LSP.Ada_Handlers.Formatting is
 
-   procedure Format_Snippet
-     (Context   : LSP.Ada_Contexts.Context;
-      URI       : LSP.Structures.DocumentUri;
-      Text      : VSS.Strings.Virtual_String;
-      Offset    : Natural;
-      Formatted : out VSS.Strings.Virtual_String;
-      Success   : out Boolean);
-   --  Format a call or aggregate independently of the source document.
-   --  Use URI for source-specific formatting options and Offset for the
-   --  indentation of continuation lines. Preserve snippet placeholders.
-   --  On failure, Success is False and the caller should keep the original.
+   procedure Format_Completion
+     (Context    : LSP.Ada_Contexts.Context;
+      Document   : not null LSP.Ada_Documents.Document_Access;
+      Position   : LSP.Structures.Position;
+      Text       : VSS.Strings.Virtual_String;
+      Offset     : Natural;
+      Is_Snippet : Boolean;
+      Qualifier  : VSS.Strings.Virtual_String;
+      Edits      : out LSP.Structures.TextEdit_Vector;
+      Success    : out Boolean);
+   --  Format the completion inserted at Position. Text is the original
+   --  completion, including snippet syntax when Is_Snippet is True.
+   --  Offset is the zero-based character column for continuation lines,
+   --  not the UTF-16 column used by Position.
+   --  Only edit literal text between placeholders, keeping their contents and
+   --  editor marks intact. Include an optional auto-import Qualifier in the
+   --  first literal part. Return no edits if the inserted text has changed.
+   --  Success is False when formatting fails or the inserted text changed.
 
    procedure Format
      (Context  : LSP.Ada_Contexts.Context;

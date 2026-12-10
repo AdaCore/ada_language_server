@@ -60,7 +60,7 @@ package body LSP.Ada_Configurations is
      GNATCOLL.Traces.Create
        ("ALS.COMPLETION.FORMATTING",
         Default => GNATCOLL.Traces.On);
-   --  Used in Completion_Formatting/LSP.Ada_Completions.Pretty_Print_Snippet
+   --  Used in Completion_Formatting/LSP.Ada_Completions.Prepare_Completion
 
    On_Type_Formatting_Trace : constant GNATCOLL.Traces.Trace_Handle :=
      GNATCOLL.Traces.Create
@@ -885,11 +885,10 @@ package body LSP.Ada_Configurations is
      (Self  : Configuration;
       Other : Configuration'Class) return Boolean is
    begin
-      return
-        Diff
-          (Self.Semantic_Diagnostics_Enabled,
-           Other.Semantic_Diagnostics_Enabled,
-           "semanticDiagnostics");
+      return Diff
+               (Self.Semantic_Diagnostics_Enabled,
+                Other.Semantic_Diagnostics_Enabled,
+                "semanticDiagnostics");
    end Needs_Semantic_Diagnostics_Refresh;
 
 end LSP.Ada_Configurations;

@@ -1,0 +1,382 @@
+[
+   {
+      "comment": [
+         "Disable named notation, accept a positional completion, and run its command.",
+         "Check the exact formatting edits returned by ALS and GNATformat.",
+         "Parameter hints include names and modes, for example Second_Long_Parameter : out Integer.",
+         "The edits must wrap the call without changing or replacing these hints."
+      ]
+   },
+   {
+      "start": {
+         "cmd": [
+            "${ALS}",
+            "--tracefile=traces.cfg"
+         ]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+               "rootUri": "$URI{.}",
+               "capabilities": {
+                  "workspace": {
+                     "applyEdit": true,
+                     "workspaceEdit": {
+                        "documentChanges": true
+                     }
+                  },
+                  "textDocument": {
+                     "completion": {
+                        "completionItem": {
+                           "snippetSupport": true
+                        }
+                     }
+                  }
+               },
+               "initializationOptions": {
+                  "ada": {
+                     "projectFile": "default.gpr",
+                     "useCompletionSnippets": true,
+                     "namedNotationThreshold": 0,
+                     "enableIndexing": false
+                  }
+               }
+            }
+         },
+         "wait": [
+            {
+               "id": 1,
+               "result": {
+                  "capabilities": {
+                     "textDocumentSync": 2
+                  }
+               }
+            }
+         ]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "initialized",
+            "params": {}
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didOpen",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}",
+                  "languageId": "ada",
+                  "version": 0,
+                  "text": "procedure Main is\n   package Ops is\n      procedure Long_Name\n        (First_Long_Parameter   : Integer;\n         Second_Long_Parameter  : out Integer;\n         Third_Long_Parameter   : in out Integer;\n         Fourth_Long_Parameter  : Integer;\n         Fifth_Long_Parameter   : Integer;\n         Sixth_Long_Parameter   : Integer;\n         Seventh_Long_Parameter : Integer;\n         Eighth_Long_Parameter  : Integer) is null;\n   end Ops;\n   use Ops;\n\n   procedure Foobar_1\n     (A : Integer; B : out Integer; C : in out Integer;\n      D, E, F, G, H : Integer) is null;\nbegin\n   Ops.Long_N;\n   Long_N;\n   Foob;\nend Main;\n"
+               }
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "textDocument/completion",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}"
+               },
+               "position": {
+                  "line": 19,
+                  "character": 9
+               }
+            }
+         },
+         "wait": [
+            {
+               "id": 2,
+               "result": {
+                  "items": [
+                     "<HAS>",
+                     {
+                        "label": "Long_Name",
+                        "insertTextFormat": 2,
+                        "insertTextMode": 1,
+                        "textEdit": {
+                           "range": {
+                              "start": {
+                                 "line": 19,
+                                 "character": 3
+                              },
+                              "end": {
+                                 "line": 19,
+                                 "character": 9
+                              }
+                           },
+                           "newText": "Long_Name (${1:First_Long_Parameter : Integer}, ${2:Second_Long_Parameter : out Integer}, ${3:Third_Long_Parameter : in out Integer}, ${4:Fourth_Long_Parameter : Integer}, ${5:Fifth_Long_Parameter : Integer}, ${6:Sixth_Long_Parameter : Integer}, ${7:Seventh_Long_Parameter : Integer}, ${8:Eighth_Long_Parameter : Integer})$0"
+                        },
+                        "command": {
+                           "title": "Complete and format",
+                           "command": "als-format-completion",
+                           "arguments": [
+                              {
+                                 "where": {
+                                    "textDocument": {
+                                       "uri": "$URI{main.adb}"
+                                    },
+                                    "position": {
+                                       "line": 19,
+                                       "character": 3
+                                    }
+                                 },
+                                 "text": "Long_Name (${1:First_Long_Parameter : Integer}, ${2:Second_Long_Parameter : out Integer}, ${3:Third_Long_Parameter : in out Integer}, ${4:Fourth_Long_Parameter : Integer}, ${5:Fifth_Long_Parameter : Integer}, ${6:Sixth_Long_Parameter : Integer}, ${7:Seventh_Long_Parameter : Integer}, ${8:Eighth_Long_Parameter : Integer})$0",
+                                 "offset": 3,
+                                 "snippet": true
+                              }
+                           ]
+                        }
+                     }
+                  ]
+               }
+            }
+         ]
+      }
+   },
+   {
+      "comment": [
+         "Send the accepted text, with the fixed parameter hints and no snippet markers."
+      ]
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "method": "textDocument/didChange",
+            "params": {
+               "textDocument": {
+                  "uri": "$URI{main.adb}",
+                  "version": 1
+               },
+               "contentChanges": [
+                  {
+                     "range": {
+                        "start": {
+                           "line": 19,
+                           "character": 3
+                        },
+                        "end": {
+                           "line": 19,
+                           "character": 9
+                        }
+                     },
+                     "text": "Long_Name (First_Long_Parameter : Integer, Second_Long_Parameter : out Integer, Third_Long_Parameter : in out Integer, Fourth_Long_Parameter : Integer, Fifth_Long_Parameter : Integer, Sixth_Long_Parameter : Integer, Seventh_Long_Parameter : Integer, Eighth_Long_Parameter : Integer)"
+                  }
+               ]
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "workspace/executeCommand",
+            "params": {
+               "command": "als-format-completion",
+               "arguments": [
+                  {
+                     "where": {
+                        "textDocument": {
+                           "uri": "$URI{main.adb}"
+                        },
+                        "position": {
+                           "line": 19,
+                           "character": 3
+                        }
+                     },
+                     "text": "Long_Name (${1:First_Long_Parameter : Integer}, ${2:Second_Long_Parameter : out Integer}, ${3:Third_Long_Parameter : in out Integer}, ${4:Fourth_Long_Parameter : Integer}, ${5:Fifth_Long_Parameter : Integer}, ${6:Sixth_Long_Parameter : Integer}, ${7:Seventh_Long_Parameter : Integer}, ${8:Eighth_Long_Parameter : Integer})$0",
+                     "offset": 3,
+                     "snippet": true
+                  }
+               ]
+            }
+         },
+         "wait": [
+            {
+               "jsonrpc": "2.0",
+               "id": 1,
+               "method": "workspace/applyEdit",
+               "params": {
+                  "label": "Complete and format",
+                  "edit": {
+                     "documentChanges": [
+                        {
+                           "textDocument": {
+                              "uri": "$URI{main.adb}",
+                              "version": 1
+                           },
+                           "edits": [
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 19,
+                                       "character": 12
+                                    },
+                                    "end": {
+                                       "line": 19,
+                                       "character": 12
+                                    }
+                                 },
+                                 "newText": "\n    "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 19,
+                                       "character": 45
+                                    },
+                                    "end": {
+                                       "line": 19,
+                                       "character": 45
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 19,
+                                       "character": 82
+                                    },
+                                    "end": {
+                                       "line": 19,
+                                       "character": 82
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 19,
+                                       "character": 121
+                                    },
+                                    "end": {
+                                       "line": 19,
+                                       "character": 121
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 19,
+                                       "character": 154
+                                    },
+                                    "end": {
+                                       "line": 19,
+                                       "character": 154
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 19,
+                                       "character": 186
+                                    },
+                                    "end": {
+                                       "line": 19,
+                                       "character": 186
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 19,
+                                       "character": 218
+                                    },
+                                    "end": {
+                                       "line": 19,
+                                       "character": 218
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              },
+                              {
+                                 "range": {
+                                    "start": {
+                                       "line": 19,
+                                       "character": 252
+                                    },
+                                    "end": {
+                                       "line": 19,
+                                       "character": 252
+                                    }
+                                 },
+                                 "newText": "\n     "
+                              }
+                           ]
+                        }
+                     ],
+                     "changes": "<ABSENT>"
+                  }
+               }
+            },
+            {
+               "id": 3,
+               "result": null
+            }
+         ]
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+               "applied": true
+            }
+         },
+         "wait": []
+      }
+   },
+   {
+      "send": {
+         "request": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "shutdown"
+         },
+         "wait": [
+            {
+               "id": 4,
+               "result": null
+            }
+         ]
+      }
+   },
+   {
+      "stop": {
+         "exit_code": 0
+      }
+   }
+]

@@ -68,14 +68,15 @@ package LSP.Ada_Handlers is
    type Message_Handler
      (Server : not null LSP.Servers.Server_Access;
       --  Please avoid to use this discriminant!
-      Sender : not null access LSP.Client_Message_Receivers
-        .Client_Message_Receiver'Class;
-      Tracer : not null LSP.Tracers.Tracer_Access) is limited
-   new LSP.Server_Message_Visitors.Server_Message_Visitor
+      Sender :
+        not null access
+          LSP.Client_Message_Receivers.Client_Message_Receiver'Class;
+      Tracer : not null LSP.Tracers.Tracer_Access)
+   is limited
+     new LSP.Server_Message_Visitors.Server_Message_Visitor
      and LSP.Server_Request_Receivers.Server_Request_Receiver
      and LSP.Server_Notification_Receivers.Server_Notification_Receiver
-     and LSP.Ada_Job_Contexts.Ada_Job_Context
-   with private;
+     and LSP.Ada_Job_Contexts.Ada_Job_Context with private;
 
    procedure Initialize
      (Self                     : in out Message_Handler;
@@ -90,7 +91,7 @@ package LSP.Ada_Handlers is
    --  CLI_Config_File - custom configuration file
 
    procedure Load_Config_Files
-     (Self : in out Message_Handler;
+     (Self            : in out Message_Handler;
       CLI_Config_File : GNATCOLL.VFS.Virtual_File);
    --  Read configuration files in the following order:
    --
@@ -169,7 +170,7 @@ package LSP.Ada_Handlers is
    --  project contexts.
 
 private
-   type Project_Stamp is mod 2**32;
+   type Project_Stamp is mod 2 ** 32;
    No_Project_Stamp : constant Project_Stamp := 0;
 
    type Internal_Document_Access is access all LSP.Ada_Documents.Document;
@@ -196,10 +197,12 @@ private
    type Message_Handler
      (Server : not null LSP.Servers.Server_Access;
       --  Please avoid to use this discriminant!
-      Sender : not null access LSP.Client_Message_Receivers
-        .Client_Message_Receiver'Class;
-      Tracer : not null LSP.Tracers.Tracer_Access) is limited
-   new LSP.Unimplemented_Handlers.Unimplemented_Handler
+      Sender :
+        not null access
+          LSP.Client_Message_Receivers.Client_Message_Receiver'Class;
+      Tracer : not null LSP.Tracers.Tracer_Access)
+   is limited
+     new LSP.Unimplemented_Handlers.Unimplemented_Handler
      and LSP.Server_Message_Visitors.Server_Message_Visitor
      and LSP.Server_Notification_Receivers.Server_Notification_Receiver
      and LSP.Ada_Job_Contexts.Ada_Job_Context
@@ -237,22 +240,22 @@ private
       --  Used to clear any existing workspace diagnostic before querying
       --  new ones.
 
-      Highlighter    : aliased LSP.Ada_Highlighters.Ada_Highlighter;
+      Highlighter : aliased LSP.Ada_Highlighters.Ada_Highlighter;
       --  Semantic token highlighter for Ada
 
       Incremental_Text_Changes : Boolean;
       --  the support for incremental text changes is active
 
-      Shutdown         : Boolean := False;
+      Shutdown : Boolean := False;
       --  Server is in the shutdown state.
 
       Open_Documents : Document_Maps.Map;
       --  The documents that are currently open
 
-      Token_Id       : Integer := 0;
+      Token_Id : Integer := 0;
       --  An ever-increasing number used to generate unique progress tokens
 
-      File_Monitor    : LSP.File_Monitors.File_Monitor_Access;
+      File_Monitor : LSP.File_Monitors.File_Monitor_Access;
       --  Filesystem monitoring
 
       ----------------------
@@ -278,7 +281,7 @@ private
       Project_Dirs_Loaded : File_Sets.Set;
       --  The directories to load in the "implicit project"
 
-      Project_Stamp       : LSP.Ada_Handlers.Project_Stamp := 0;
+      Project_Stamp : LSP.Ada_Handlers.Project_Stamp := 0;
       --  Stamp of the current project.
 
       Is_Canceled : Has_Been_Canceled_Function;
@@ -423,13 +426,12 @@ private
    --  When Force is True, the diagnostics will always be sent, regardless if
    --  they have changed or not.
 
-   overriding
-   procedure Enqueue_Indexing
-     (Self : in out Message_Handler; File : GNATCOLL.VFS.Virtual_File);
+   overriding procedure Enqueue_Indexing
+     (Self : in out Message_Handler;
+      File : GNATCOLL.VFS.Virtual_File);
    --  Reindex files and clear document.
 
-   overriding
-   procedure Enqueue_Semantic_Diagnostics
+   overriding procedure Enqueue_Semantic_Diagnostics
      (Self     : in out Message_Handler;
       Document : LSP.Ada_Documents.Document_Access := null;
       Ranges   : LSP.Structures.Range_Vector := []);
@@ -440,7 +442,8 @@ private
    --  only for the given ranges.
 
    procedure Publish_Diagnostics
-     (Self : in out Message_Handler; Force : Boolean := False);
+     (Self  : in out Message_Handler;
+      Force : Boolean := False);
    --  Publish workspace diagnostic messages.
    --  When Force is True, the diagnostics will always be sent, regardless if
    --  they have changed or not.
@@ -450,11 +453,10 @@ private
    overriding function To_File
      (Self : Message_Handler;
       URI  : LSP.Structures.DocumentUri) return GNATCOLL.VFS.Virtual_File
-   is
-     (GNATCOLL.VFS.Create_From_UTF8
-        (URIs.Conversions.To_File
-           (VSS.Strings.Conversions.To_UTF_8_String (URI),
-            Normalize => Self.Configuration.Follow_Symlinks)));
+   is (GNATCOLL.VFS.Create_From_UTF8
+         (URIs.Conversions.To_File
+            (VSS.Strings.Conversions.To_UTF_8_String (URI),
+             Normalize => Self.Configuration.Follow_Symlinks)));
 
    overriding function Contexts_For_File
      (Self : Message_Handler;
@@ -469,24 +471,33 @@ private
    function To_URI
      (Ignore : Message_Handler'Class;
       File   : String) return LSP.Structures.DocumentUri
-   is
-     (VSS.Strings.Conversions.To_Virtual_String
-        (URIs.Conversions.From_File (File)) with null record);
+   is (VSS.Strings.Conversions.To_Virtual_String
+         (URIs.Conversions.From_File (File))
+       with null record);
 
    function To_Workspace_Edit
      (Self   : in out Message_Handler'Class;
       Edits  : LAL_Refactor.Refactoring_Edits;
-      Rename : Boolean := False)
-      return LSP.Structures.WorkspaceEdit;
+      Rename : Boolean := False) return LSP.Structures.WorkspaceEdit;
    --  Converts a Refactoring_Edits into a WorkspaceEdit. The Rename flag
    --  controls if files that are supposed to be deleted, are renamed instead.
+
+   procedure Append_Text_Edits
+     (Self       : in out Message_Handler'Class;
+      Edit       : in out LSP.Structures.WorkspaceEdit;
+      URI        : LSP.Structures.DocumentUri;
+      Text_Edits : LSP.Structures.TextEdit_Vector;
+      Annotation : LSP.Structures.ChangeAnnotationIdentifier_Optional :=
+        (Is_Set => False));
+   --  Add a document's text edits using the client's workspace-edit format.
+   --  Use the open document's current version for documentChanges. When
+   --  Annotation is set, attach it to each edit in that representation.
 
    function Contexts_For_URI
      (Self : Message_Handler'Class;
       URI  : LSP.Structures.DocumentUri)
       return LSP.Ada_Context_Sets.Context_Lists.List
-   is
-      (Self.Contexts_For_File (Self.To_File (URI)));
+   is (Self.Contexts_For_File (Self.To_File (URI)));
    --  Return a list of contexts that are suitable for the given File/URI:
    --  a list of all contexts where the file is known to be part of the
    --  project tree, or is a runtime file for this project. If the file
@@ -496,21 +507,25 @@ private
    --  Job_Context --
    ------------------
 
-   overriding function Client (Self : Message_Handler) return
-     access constant LSP.Ada_Client_Capabilities.Client_Capability'Class
-       is (Self.Client'Unchecked_Access);
+   overriding function Client
+     (Self : Message_Handler)
+      return access constant
+        LSP.Ada_Client_Capabilities.Client_Capability'Class
+   is (Self.Client'Unchecked_Access);
 
-   overriding function Get_Base_Configuration (Self : Message_Handler)
-     return access constant LSP.Ada_Configurations.Configuration'Class
-       is (Self.Base_Configuration'Unchecked_Access);
+   overriding function Get_Base_Configuration
+     (Self : Message_Handler)
+      return access constant LSP.Ada_Configurations.Configuration'Class
+   is (Self.Base_Configuration'Unchecked_Access);
 
-   overriding function Get_Configuration (Self : Message_Handler)
-     return access constant LSP.Ada_Configurations.Configuration'Class is
-       (Self.Configuration'Unchecked_Access);
+   overriding function Get_Configuration
+     (Self : Message_Handler)
+      return access constant LSP.Ada_Configurations.Configuration'Class
+   is (Self.Configuration'Unchecked_Access);
 
    overriding procedure Set_Configuration
-      (Self  : in out Message_Handler;
-       Value : LSP.Ada_Configurations.Configuration'Class);
+     (Self  : in out Message_Handler;
+      Value : LSP.Ada_Configurations.Configuration'Class);
 
    overriding procedure Increment_Project_Timestamp
      (Self : in out Message_Handler);
@@ -522,21 +537,22 @@ private
       Severity : LSP.Enumerations.MessageType;
       File     : GNATCOLL.VFS.Virtual_File);
 
-   overriding function Project_Tree_Is_Defined (Self : Message_Handler)
-     return Boolean is (Self.Project_Tree.Is_Defined);
+   overriding function Project_Tree_Is_Defined
+     (Self : Message_Handler) return Boolean
+   is (Self.Project_Tree.Is_Defined);
 
-   overriding function Project_Tree_Is_Aggregate (Self : Message_Handler)
-     return Boolean is
-     (Self.Project_Tree_Is_Defined
-      and then Self.Project_Tree.Root_Project.Is_Defined
-      and then Self.Project_Tree.Root_Project.Kind in GPR2.Aggregate_Kind);
+   overriding function Project_Tree_Is_Aggregate
+     (Self : Message_Handler) return Boolean
+   is (Self.Project_Tree_Is_Defined
+       and then Self.Project_Tree.Root_Project.Is_Defined
+       and then Self.Project_Tree.Root_Project.Kind in GPR2.Aggregate_Kind);
 
-   overriding function Get_Runtime_Sources (Self : Message_Handler)
-     return GPR2.Build.Source.Sets.Object is
-     (if Self.Project_Tree_Is_Defined
+   overriding function Get_Runtime_Sources
+     (Self : Message_Handler) return GPR2.Build.Source.Sets.Object
+   is (if Self.Project_Tree_Is_Defined
          and then Self.Project_Tree.Runtime_Project.Is_Defined
-      then Self.Project_Tree.Runtime_Project.Sources
-      else GPR2.Build.Source.Sets.Empty_Set);
+       then Self.Project_Tree.Runtime_Project.Sources
+       else GPR2.Build.Source.Sets.Empty_Set);
 
    overriding procedure Reload_Project (Self : in out Message_Handler);
 
@@ -545,13 +561,13 @@ private
    overriding function Get_Best_Context
      (Self : Message_Handler;
       URI  : LSP.Structures.DocumentUri)
-      return LSP.Ada_Context_Sets.Context_Access is
-     (Self.Contexts.Get_Best_Context (URI));
+      return LSP.Ada_Context_Sets.Context_Access
+   is (Self.Contexts.Get_Best_Context (URI));
 
    overriding function Get_Node_At
-     (Self     : in out Message_Handler;
-      Context  : LSP.Ada_Contexts.Context;
-      Value    : LSP.Structures.TextDocumentPositionParams'Class)
+     (Self    : in out Message_Handler;
+      Context : LSP.Ada_Contexts.Context;
+      Value   : LSP.Structures.TextDocumentPositionParams'Class)
       return Libadalang.Analysis.Ada_Node;
 
    overriding function Imprecise_Resolve_Name
@@ -569,13 +585,11 @@ private
    overriding function To_LSP_Range
      (Self  : in out Message_Handler;
       Unit  : Libadalang.Analysis.Analysis_Unit;
-      Token : Libadalang.Common.Token_Reference)
-      return LSP.Structures.A_Range;
+      Token : Libadalang.Common.Token_Reference) return LSP.Structures.A_Range;
 
    overriding function To_LSP_Range
      (Self : in out Message_Handler;
-      Node : Libadalang.Analysis.Ada_Node'Class)
-      return LSP.Structures.A_Range;
+      Node : Libadalang.Analysis.Ada_Node'Class) return LSP.Structures.A_Range;
 
    overriding function From_LSP_Range
      (Self : in out Message_Handler;
@@ -599,12 +613,11 @@ private
 
    overriding function Get_Trace_Handle
      (Self  : Message_Handler;
-      Debug : Boolean := False)
-     return GNATCOLL.Traces.Trace_Handle;
+      Debug : Boolean := False) return GNATCOLL.Traces.Trace_Handle;
 
    overriding function Get_Highlighter
      (Self : in out Message_Handler)
-      return access constant LSP.Ada_Highlighters.Ada_Highlighter is
-       (Self.Highlighter'Unchecked_Access);
+      return access constant LSP.Ada_Highlighters.Ada_Highlighter
+   is (Self.Highlighter'Unchecked_Access);
 
 end LSP.Ada_Handlers;

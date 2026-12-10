@@ -18,7 +18,7 @@
 with Ada.Containers.Hashed_Sets;
 
 with VSS.Characters.Latin;
-with VSS.Strings.Character_Iterators;
+with VSS.String_Vectors;
 with VSS.Strings.Conversions;
 with VSS.Strings.Formatters.Integers;
 with VSS.Strings.Formatters.Strings;
@@ -30,14 +30,45 @@ with LSP.Ada_Configurations;
 with LSP.Ada_Contexts;
 with LSP.Ada_Documentation;
 with LSP.Ada_Documents;
-with LSP.Ada_Handlers.Formatting;
+with LSP.Ada_Handlers.Completion_Commands;
 with LSP.Ada_Handlers.Refactor.Auto_Import;
 with LSP.Enumerations;
-with LSP.Formatters.Texts;
 with LSP.Structures.LSPAny_Vectors;
 with LSP.Utils;
 
 package body LSP.Ada_Completions is
+
+   -------------------------
+   -- Snippet_Placeholder --
+   -------------------------
+
+   function Snippet_Placeholder
+     (Number : Positive;
+      Text   : VSS.Strings.Virtual_String) return VSS.Strings.Virtual_String
+   is
+      Bare         : constant VSS.Strings.Templates.Virtual_String_Template :=
+        "${}";
+      With_Default : constant VSS.Strings.Templates.Virtual_String_Template :=
+        "${{{}:{}}";
+      --  VSS template braces are escaped here. The result is ${n:default}.
+   begin
+      if Text.Is_Empty then
+         return Bare.Format (VSS.Strings.Formatters.Integers.Image (Number));
+
+      else
+         return With_Default.Format
+                  (VSS.Strings.Formatters.Integers.Image (Number),
+                   VSS.Strings.Formatters.Strings.Image (Text));
+      end if;
+   end Snippet_Placeholder;
+
+   --------------------
+   -- Finish_Snippet --
+   --------------------
+
+   function Finish_Snippet
+     (Text : VSS.Strings.Virtual_String) return VSS.Strings.Virtual_String
+   is (Text & "$0");
 
    function To_Completion_Kind
      (K : LSP.Enumerations.SymbolKind)
@@ -207,8 +238,8 @@ package body LSP.Ada_Completions is
       end if;
 
       declare
-         Insert_Text : VSS.Strings.Virtual_String := Label;
-         All_Params  : constant Libadalang.Analysis.Param_Spec_Array :=
+         Param_Snippets : VSS.String_Vectors.Virtual_String_Vector;
+         All_Params     : constant Libadalang.Analysis.Param_Spec_Array :=
            Subp_Spec_Node.P_Params;
 
          Params : constant Libadalang.Analysis.Param_Spec_Array :=
@@ -231,8 +262,6 @@ package body LSP.Ada_Completions is
               (Is_Set => True,
                Value  => LSP.Enumerations.Snippet);
 
-            Insert_Text.Append (" (");
-
             --  Compute number of params to know if named notation should be
             --  used.
 
@@ -252,71 +281,31 @@ package body LSP.Ada_Completions is
                      Mode_Text : constant Langkit_Support.Text.Text_Type :=
                        (if Mode /= "" then Mode & " " else "");
 
-                     Named_Template      :
-                       constant VSS
-                                  .Strings
-                                  .Templates
-                                  .Virtual_String_Template :=
-                         "{} => ${{{}:{}{}}, ";
-                     Positional_Template :
-                       constant VSS
-                                  .Strings
-                                  .Templates
-                                  .Virtual_String_Template :=
-                         "${{{}:{} : {}{}}, ";
-                     Text                : VSS.Strings.Virtual_String;
+                     Hint : VSS.Strings.Virtual_String :=
+                       VSS.Strings.To_Virtual_String (Mode_Text)
+                       & VSS.Strings.To_Virtual_String
+                           (Param.F_Type_Expr.Text);
+                     Text : VSS.Strings.Virtual_String;
 
                   begin
                      if Use_Named_Notation then
                         Text :=
-                          Named_Template.Format
-                            (LSP.Formatters.Texts.Image (Id.Text),
-                             VSS.Strings.Formatters.Integers.Image (Idx),
-                             LSP.Formatters.Texts.Image (Mode_Text),
-                             LSP.Formatters.Texts.Image
-                               (Param.F_Type_Expr.Text));
+                          VSS.Strings.To_Virtual_String (Id.Text) & " => ";
 
                      else
-                        Text :=
-                          Positional_Template.Format
-                            (VSS.Strings.Formatters.Integers.Image (Idx),
-                             LSP.Formatters.Texts.Image (Id.Text),
-                             LSP.Formatters.Texts.Image (Mode_Text),
-                             LSP.Formatters.Texts.Image
-                               (Param.F_Type_Expr.Text));
+                        Hint.Prepend
+                          (VSS.Strings.To_Virtual_String (Id.Text) & " : ");
                      end if;
 
-                     Insert_Text.Append (Text);
+                     Text.Append (Snippet_Placeholder (Idx, Hint));
+                     Param_Snippets.Append (Text);
                      Idx := Idx + 1;
                   end;
                end loop;
             end loop;
 
-            --  Remove the ", " substring that has been appended in the last
-            --  loop iteration.
-
-            declare
-               First   :
-                 constant VSS.Strings.Character_Iterators.Character_Iterator :=
-                   Insert_Text.At_First_Character;
-               Last    : VSS.Strings.Character_Iterators.Character_Iterator :=
-                 Insert_Text.At_Last_Character;
-               Success : Boolean
-               with Unreferenced;
-
-            begin
-               Success := Last.Backward;
-               Success := Last.Backward;
-
-               Insert_Text := Insert_Text.Slice (First, Last);
-               --  ??? May be replaced by "Head" like procedure when it will be
-               --  implemented.
-            end;
-
-            --  Insert '$0' (i.e: the final tab stop) at the end.
-            Insert_Text.Append (")$0");
-
-            Item.insertText := Insert_Text;
+            Item.insertText :=
+              Finish_Snippet (Label & " (" & Param_Snippets.Join (", ") & ")");
          end if;
       end;
 
@@ -479,8 +468,8 @@ package body LSP.Ada_Completions is
       use type Libadalang.Analysis.Analysis_Unit;
       use type Langkit_Support.Slocs.Source_Location_Range;
    begin
-      return
-        Left.Sloc_Range = Right.Sloc_Range and then Left.Unit = Right.Unit;
+      return Left.Sloc_Range = Right.Sloc_Range
+        and then Left.Unit = Right.Unit;
    end Is_Full_Sloc_Equal;
 
    ---------------------------------------
@@ -585,6 +574,7 @@ package body LSP.Ada_Completions is
 
       use type Libadalang.Common.Token_Kind;
       use type Libadalang.Common.Token_Reference;
+      use type LSP.Enumerations.InsertTextFormat;
 
       Use_Auto_Import_Command : constant Boolean :=
         Handler.Get_Configuration.Insert_With_Clauses
@@ -694,17 +684,23 @@ package body LSP.Ada_Completions is
                           (start  => Position,
                            an_end => Position));
                   begin
-                     --  Pretty print the snippet to be inserted in the document
-                     Pretty_Print_Snippet
-                       (Context  => Context,
-                        Document => Document,
-                        Prefix   => "",  --  The snippet includes the callee.
-                        Offset   =>
-                          Natural
-                            (Document.To_Source_Location (Span.start).Column)
-                          - 1,
-                        Span     => Span,
-                        Result   => Item);
+                     if LSP.Ada_Configurations.Completion_Formatting
+                       and then Item.insertTextFormat.Is_Set
+                       and then
+                         Item.insertTextFormat.Value = LSP.Enumerations.Snippet
+                     then
+                        Prepare_Completion
+                          (Document => Document,
+                           Prefix   =>
+                             "",  --  The snippet includes the callee.
+                           Offset   =>
+                             Natural
+                               (Document.To_Source_Location (Span.start)
+                                  .Column)
+                             - 1,
+                           Span     => Span,
+                           Result   => Item);
+                     end if;
                      Result.Append (Item);
                   end;
                end if;
@@ -713,44 +709,37 @@ package body LSP.Ada_Completions is
       end loop;
    end Write_Completions;
 
-   --------------------------
-   -- Pretty_Print_Snippet --
-   --------------------------
+   ------------------------
+   -- Prepare_Completion --
+   ------------------------
 
-   procedure Pretty_Print_Snippet
-     (Context  : LSP.Ada_Contexts.Context;
-      Document : LSP.Ada_Documents.Document;
+   procedure Prepare_Completion
+     (Document : LSP.Ada_Documents.Document;
       Prefix   : VSS.Strings.Virtual_String;
       Offset   : Natural;
       Span     : LSP.Structures.A_Range;
       Result   : in out LSP.Structures.CompletionItem)
    is
       use type LSP.Enumerations.InsertTextFormat;
-      Formatted : VSS.Strings.Virtual_String;
-      Success   : Boolean;
+      Is_Snippet : constant Boolean :=
+        Result.insertTextFormat.Is_Set
+        and then Result.insertTextFormat.Value = LSP.Enumerations.Snippet;
    begin
-      if not LSP.Ada_Configurations.Completion_Formatting
-        or else Result.insertText.Is_Empty
-        or else not Result.insertTextFormat.Is_Set
-        or else Result.insertTextFormat.Value /= LSP.Enumerations.Snippet
-      then
+      if Result.insertText.Is_Empty then
          return;
       end if;
 
-      LSP.Ada_Handlers.Formatting.Format_Snippet
-        (Context   => Context,
-         URI       => Document.URI,
-         Text      => Prefix & Result.insertText,
-         Offset    => Offset,
-         Formatted => Formatted,
-         Success   => Success);
-
-      if not Success then
-         return;
-      end if;
-
-      --  The text is already formatted, don't try to indent it.
+      --  The command expects the text exactly as supplied by the provider.
       Result.insertTextMode := (True, LSP.Enumerations.asIs);
+
+      Result.command :=
+        (True,
+         LSP.Ada_Handlers.Completion_Commands.To_LSP_Command
+           (Where       => ((uri => Document.URI), Span.start),
+            Text        => Prefix & Result.insertText,
+            Offset      => Offset,
+            Is_Snippet  => Is_Snippet,
+            Auto_Import => Result.command));
 
       --  A parameter completion's label is too verbose for client filtering.
       --  Name completions already have a suitable label.
@@ -762,7 +751,7 @@ package body LSP.Ada_Completions is
         (True,
          (True,
           (a_range => Span,
-           newText => Formatted)));
-   end Pretty_Print_Snippet;
+           newText => Prefix & Result.insertText)));
+   end Prepare_Completion;
 
 end LSP.Ada_Completions;

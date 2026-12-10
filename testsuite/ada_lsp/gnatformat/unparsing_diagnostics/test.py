@@ -13,13 +13,17 @@ from drivers.pylsp import (
     test,
 )
 from lsprotocol.types import (
+    ApplyWorkspaceEditParams,
+    ApplyWorkspaceEditResult,
     ClientCapabilities,
     CompletionClientCapabilities,
     CompletionClientCapabilitiesCompletionItemType,
     CompletionList,
     CompletionParams,
+    DidChangeTextDocumentParams,
     DocumentFormattingParams,
     DocumentRangeFormattingParams,
+    ExecuteCommandParams,
     FormattingOptions,
     InitializeParams,
     InsertTextFormat,
@@ -27,7 +31,11 @@ from lsprotocol.types import (
     Position,
     Range,
     TextDocumentClientCapabilities,
+    TextDocumentContentChangeEvent_Type2,
     TextDocumentIdentifier,
+    TextEdit,
+    VersionedTextDocumentIdentifier,
+    WorkspaceClientCapabilities,
 )
 from pygls.exceptions import JsonRpcException
 
@@ -75,19 +83,22 @@ async def check_formatting_errors(lsp: ALSLanguageClient):
         filename = name + ".adb"
         document = TextDocumentIdentifier(lsp.didOpenFile(filename))
         previous = None
-        # Both formatting modes must report the original diagnostics on cache
-        # hits, rather than returning edits or a generic parsing error.
+
+        # Ask twice with each formatting mode. The cached error must keep
+        # the file path and the details of the layout error.
         for _ in range(2):
-            for request in (
-                lambda document=document: lsp.text_document_formatting_async(
-                    DocumentFormattingParams(document, options)
-                ),
-                lambda document=document: lsp.text_document_range_formatting_async(
-                    DocumentRangeFormattingParams(document, span, options)
-                ),
-            ):
+            for range_formatting in (False, True):
                 try:
-                    await request()
+                    if range_formatting:
+                        await lsp.text_document_range_formatting_async(
+                            DocumentRangeFormattingParams(document, span, options)
+                        )
+
+                    else:
+                        await lsp.text_document_formatting_async(
+                            DocumentFormattingParams(document, options)
+                        )
+
                 except JsonRpcException as error:
                     assertEqual(error.code, -32803)  # RequestFailed
                     assert error.message.startswith(
@@ -99,17 +110,22 @@ async def check_formatting_errors(lsp: ALSLanguageClient):
                         in error.message
                     ), error.message
                     assert diagnostic in error.message, error.message
+
                     if name == "semantic":
                         assert len(error.message) > 200
+
                     if previous is not None:
                         assertEqual(error.message, previous)
+
                     previous = error.message
+
                 else:
                     raise AssertionError("Expected a layout loading error")
 
-    # A failed source-specific configuration must not poison other sources.
+    # A bad layout for one file must not stop formatting other files.
     document = TextDocumentIdentifier(lsp.didOpenFile("valid.adb"))
     expected = "procedure Valid is\nbegin\n   null;\nend Valid;\n"
+
     for edits in (
         await lsp.text_document_formatting_async(
             DocumentFormattingParams(document, options)
@@ -132,13 +148,14 @@ async def preserve_completion(lsp: ALSLanguageClient):
     await lsp.initialize_session(
         InitializeParams(
             capabilities=ClientCapabilities(
+                workspace=WorkspaceClientCapabilities(apply_edit=True),
                 text_document=TextDocumentClientCapabilities(
                     completion=CompletionClientCapabilities(
                         completion_item=CompletionClientCapabilitiesCompletionItemType(
                             snippet_support=True
                         )
                     )
-                )
+                ),
             ),
             root_uri=URI("."),
             initialization_options={
@@ -146,25 +163,59 @@ async def preserve_completion(lsp: ALSLanguageClient):
             },
         )
     )
+
     uri = lsp.didOpenFile("snippet.adb")
-    previous = None
-    for _ in range(2):
-        result = await lsp.text_document_completion_async(
-            CompletionParams(TextDocumentIdentifier(uri), Position(3, 9))
+
+    result = await lsp.text_document_completion_async(
+        CompletionParams(TextDocumentIdentifier(uri), Position(3, 9))
+    )
+
+    assert isinstance(result, CompletionList)
+    item = next(item for item in result.items if item.label == "Call_Me")
+    expected = "Call_Me (${1:A : out Integer}, ${2:B : in out Integer})$0"
+
+    # The bad layout must not prevent ALS from returning the raw snippet.
+    assertEqual(item.insert_text, expected)
+    assertEqual(
+        item.text_edit,
+        TextEdit(Range(Position(3, 3), Position(3, 9)), expected),
+    )
+    assert item.insert_text_format == InsertTextFormat.Snippet
+    assert item.insert_text_mode == InsertTextMode.AsIs
+    assert item.command is not None
+    assert item.command.command == "als-format-completion"
+
+    unexpected_edits: list[ApplyWorkspaceEditParams] = []
+
+    @lsp.feature("workspace/applyEdit")
+    def record_edits(params: ApplyWorkspaceEditParams) -> ApplyWorkspaceEditResult:
+        # Save any edits so the test can report them after ALS replies.
+        unexpected_edits.append(params)
+        return ApplyWorkspaceEditResult(applied=False)
+
+    # Send the accepted text. For example, ${1:A : out Integer} inserts
+    # A : out Integer. The final $0 tab stop inserts no text.
+    lsp.text_document_did_change(
+        DidChangeTextDocumentParams(
+            VersionedTextDocumentIdentifier(uri=uri, version=1),
+            [
+                TextDocumentContentChangeEvent_Type2(
+                    "procedure Snippet is\n"
+                    "   procedure Call_Me "
+                    "(A : out Integer; B : in out Integer) is null;\n"
+                    "begin\n"
+                    "   Call_Me (A : out Integer, B : in out Integer);\n"
+                    "end Snippet;\n"
+                )
+            ],
         )
-        assert isinstance(result, CompletionList)
-        item = next(item for item in result.items if item.label == "Call_Me")
-        assert item.insert_text_format == InsertTextFormat.Snippet
-        assert item.text_edit is None
-        text = item.insert_text
-        assert text is not None
-        assert text.startswith("Call_Me"), text
-        assert text.endswith(")$0"), text
-        assert text.count("${") == 2, text
-        assert "foobar_" not in text.lower(), text
-        # AsIs is set only after formatting succeeds. A loading failure must
-        # leave the generated snippet untouched instead of using a default.
-        assert item.insert_text_mode != InsertTextMode.AsIs
-        if previous is not None:
-            assertEqual(text, previous)
-        previous = text
+    )
+
+    # Run the real command twice. The second call uses the cached layout error.
+    # ALS sends edits before the command reply, so this check needs no delay.
+    for _ in range(2):
+        await lsp.workspace_execute_command_async(
+            ExecuteCommandParams(item.command.command, item.command.arguments)
+        )
+
+        assert not unexpected_edits, unexpected_edits

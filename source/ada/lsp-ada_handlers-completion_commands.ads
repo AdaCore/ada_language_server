@@ -15,34 +15,41 @@
 -- of the license.                                                          --
 ------------------------------------------------------------------------------
 --
---  Implementation of the command to format part of document.
+--  Format an inserted completion and apply its optional auto-import edits.
 
 with LSP.Ada_Commands;
 with LSP.Errors;
 with LSP.Server_Jobs;
+with VSS.Strings;
 
-package LSP.Ada_Handlers.Format_Range_Commands is
+package LSP.Ada_Handlers.Completion_Commands is
 
    type Command is new LSP.Ada_Commands.Command with private;
 
    function To_LSP_Command
-     (Document : LSP.Structures.TextDocumentIdentifier;
-      Span     : LSP.Structures.A_Range) return LSP.Structures.Command;
+     (Where       : LSP.Structures.TextDocumentPositionParams;
+      Text        : VSS.Strings.Virtual_String;
+      Offset      : Natural;
+      Is_Snippet  : Boolean;
+      Auto_Import : LSP.Structures.Command_Optional)
+      return LSP.Structures.Command;
 
 private
 
    type Command is new LSP.Ada_Commands.Command with record
-      textDocument : LSP.Structures.TextDocumentIdentifier;
-      --  The document to format.
-
-      a_range : LSP.Structures.A_Range;
-      --  The range to format
-
+      Where            : LSP.Structures.TextDocumentPositionParams;
+      --  Start of the text inserted by the completion item.
+      Text             : VSS.Strings.Virtual_String;
+      --  Original completion text, including placeholders for snippets.
+      Offset           : Natural := 0;
+      --  Zero-based character column for continuation-line indentation.
+      Is_Snippet       : Boolean := True;
+      Import_Arguments : LSP.Structures.LSPAny_Vector;
+      --  Arguments of the existing auto-import command, when present.
    end record;
 
    overriding function Create
-     (Any : not null access LSP.Structures.LSPAny_Vector)
-       return Command;
+     (Any : not null access LSP.Structures.LSPAny_Vector) return Command;
 
    overriding procedure Execute
      (Self     : Command;
@@ -50,10 +57,10 @@ private
       Response : in out LSP.Structures.LSPAny_Or_Null;
       Error    : in out LSP.Errors.ResponseError_Optional);
 
-   overriding function Priority (Self : Command)
-     return LSP.Server_Jobs.Job_Priority
-       is (LSP.Server_Jobs.Fence);
+   overriding function Priority
+     (Self : Command) return LSP.Server_Jobs.Job_Priority
+   is (LSP.Server_Jobs.Fence);
 
-   for Command'External_Tag use "als-format-range";
+   for Command'External_Tag use "als-format-completion";
 
-end LSP.Ada_Handlers.Format_Range_Commands;
+end LSP.Ada_Handlers.Completion_Commands;

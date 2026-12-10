@@ -32,23 +32,20 @@ package body LSP.Structures.LSPAny_Vectors is
    -- From_Any --
    --------------
 
-   function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return Integer is
+   function From_Any (Cursor : in out JSON_Event_Vectors.Cursor) return Integer
+   is
    begin
       return Integer (Element (Cursor).Number_Value.Integer_Value);
    end From_Any;
 
-   function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return Boolean is
+   function From_Any (Cursor : in out JSON_Event_Vectors.Cursor) return Boolean
+   is
    begin
       return Element (Cursor).Boolean_Value;
    end From_Any;
 
    function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return DocumentUri is
+     (Cursor : in out JSON_Event_Vectors.Cursor) return DocumentUri is
    begin
       if Has_Element (Cursor) then
          return (Element (Cursor).String_Value with null record);
@@ -58,16 +55,14 @@ package body LSP.Structures.LSPAny_Vectors is
    end From_Any;
 
    function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return TextDocumentIdentifier
+     (Cursor : in out JSON_Event_Vectors.Cursor) return TextDocumentIdentifier
    is
       Result : TextDocumentIdentifier;
    begin
       pragma Assert (Element (Cursor).Kind = Start_Object);
       Next (Cursor);
 
-      while Has_Element (Cursor)
-        and then Element (Cursor).Kind /= End_Object
+      while Has_Element (Cursor) and then Element (Cursor).Kind /= End_Object
       loop
          pragma Assert (Element (Cursor).Kind = Key_Name);
 
@@ -90,16 +85,14 @@ package body LSP.Structures.LSPAny_Vectors is
    end From_Any;
 
    function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return Position
+     (Cursor : in out JSON_Event_Vectors.Cursor) return Position
    is
       Result : Position;
    begin
       pragma Assert (Element (Cursor).Kind = Start_Object);
       Next (Cursor);
 
-      while Has_Element (Cursor)
-        and then Element (Cursor).Kind /= End_Object
+      while Has_Element (Cursor) and then Element (Cursor).Kind /= End_Object
       loop
          pragma Assert (Element (Cursor).Kind = Key_Name);
 
@@ -133,8 +126,7 @@ package body LSP.Structures.LSPAny_Vectors is
       pragma Assert (Element (Cursor).Kind = Start_Object);
       Next (Cursor);
 
-      while Has_Element (Cursor)
-        and then Element (Cursor).Kind /= End_Object
+      while Has_Element (Cursor) and then Element (Cursor).Kind /= End_Object
       loop
          pragma Assert (Element (Cursor).Kind = Key_Name);
 
@@ -159,17 +151,14 @@ package body LSP.Structures.LSPAny_Vectors is
       return Result;
    end From_Any;
 
-   function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return A_Range
+   function From_Any (Cursor : in out JSON_Event_Vectors.Cursor) return A_Range
    is
       Result : A_Range;
    begin
       pragma Assert (Element (Cursor).Kind = Start_Object);
       Next (Cursor);
 
-      while Has_Element (Cursor)
-        and then Element (Cursor).Kind /= End_Object
+      while Has_Element (Cursor) and then Element (Cursor).Kind /= End_Object
       loop
          pragma Assert (Element (Cursor).Kind = Key_Name);
 
@@ -195,16 +184,14 @@ package body LSP.Structures.LSPAny_Vectors is
    end From_Any;
 
    function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return Location
+     (Cursor : in out JSON_Event_Vectors.Cursor) return Location
    is
       Result : Location;
    begin
       pragma Assert (Element (Cursor).Kind = Start_Object);
       Next (Cursor);
 
-      while Has_Element (Cursor)
-        and then Element (Cursor).Kind /= End_Object
+      while Has_Element (Cursor) and then Element (Cursor).Kind /= End_Object
       loop
          pragma Assert (Element (Cursor).Kind = Key_Name);
 
@@ -239,8 +226,7 @@ package body LSP.Structures.LSPAny_Vectors is
       pragma Assert (Element (Cursor).Kind = Start_Array);
       Next (Cursor);
 
-      while Has_Element (Cursor)
-        and then Element (Cursor).Kind /= End_Array
+      while Has_Element (Cursor) and then Element (Cursor).Kind /= End_Array
       loop
          Result.Append (Element (Cursor).String_Value);
          Next (Cursor);
@@ -253,16 +239,10 @@ package body LSP.Structures.LSPAny_Vectors is
    -- Skip_Value --
    ----------------
 
-   procedure Skip_Value
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-   is
+   procedure Skip_Value (Cursor : in out JSON_Event_Vectors.Cursor) is
       Count : Natural := 0;
    begin
-      while Has_Element (Cursor)
-        and then Count > 0
-        and then Element (Cursor).Kind /= Key_Name
-        and then Element (Cursor).Kind /= End_Object
-      loop
+      while Has_Element (Cursor) loop
          if Element (Cursor).Kind = Start_Object
            or else Element (Cursor).Kind = Start_Array
          then
@@ -274,12 +254,12 @@ package body LSP.Structures.LSPAny_Vectors is
             Count := Count - 1;
          end if;
 
+         --  Leave the cursor on the value's last token, just like From_Any.
+         --  Keys and nested objects belong to the value until its depth is 0.
+         exit when Count = 0;
+
          Next (Cursor);
       end loop;
-
-      if Element (Cursor).Kind = Key_Name then
-         Previous (Cursor);
-      end if;
    end Skip_Value;
 
    ------------
@@ -293,10 +273,11 @@ package body LSP.Structures.LSPAny_Vectors is
       Vector.Append
         (JSON_Stream_Element'
            (Kind         => Number_Value,
-            Number_Value => JSON_Number'
-              (Kind          => JSON_Integer,
-               String_Value  => <>,
-               Integer_Value => Interfaces.Integer_64 (Value))));
+            Number_Value =>
+              JSON_Number'
+                (Kind          => JSON_Integer,
+                 String_Value  => <>,
+                 Integer_Value => Interfaces.Integer_64 (Value))));
    end To_Any;
 
    procedure To_Any
@@ -437,6 +418,7 @@ package body LSP.Structures.LSPAny_Vectors is
          case Self.Is_Pattern is
             when True =>
                To_Any (VSS.Strings.Virtual_String (Self.Pattern), Vector);
+
             when False =>
                raise Program_Error with "unimplemented";
          end case;

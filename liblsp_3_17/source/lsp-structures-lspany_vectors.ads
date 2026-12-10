@@ -14,16 +14,14 @@ package LSP.Structures.LSPAny_Vectors is
       Vector : in out LSPAny_Vector);
 
    function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return Integer;
+     (Cursor : in out JSON_Event_Vectors.Cursor) return Integer;
 
    procedure To_Any
      (Value  : Boolean;
       Vector : in out LSPAny_Vector);
 
    function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return Boolean;
+     (Cursor : in out JSON_Event_Vectors.Cursor) return Boolean;
 
    procedure To_Any
      (String : VSS.Strings.Virtual_String;
@@ -34,16 +32,14 @@ package LSP.Structures.LSPAny_Vectors is
       Vector : in out LSPAny_Vector);
 
    function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return DocumentUri;
+     (Cursor : in out JSON_Event_Vectors.Cursor) return DocumentUri;
 
    procedure To_Any
      (Self   : Position;
       Vector : in out LSPAny_Vector);
 
    function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return Position;
+     (Cursor : in out JSON_Event_Vectors.Cursor) return Position;
 
    procedure To_Any
      (Self   : A_Range;
@@ -57,8 +53,7 @@ package LSP.Structures.LSPAny_Vectors is
       Vector : in out LSPAny_Vector);
 
    function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return Location;
+     (Cursor : in out JSON_Event_Vectors.Cursor) return Location;
 
    procedure To_Any
      (Self   : VSS.String_Vectors.Virtual_String_Vector;
@@ -81,8 +76,7 @@ package LSP.Structures.LSPAny_Vectors is
       Vector : in out LSPAny_Vector);
 
    function From_Any
-     (Cursor : in out JSON_Event_Vectors.Cursor)
-      return TextDocumentIdentifier;
+     (Cursor : in out JSON_Event_Vectors.Cursor) return TextDocumentIdentifier;
 
    procedure To_Any
      (Self   : FileSystemWatcher;
@@ -92,7 +86,8 @@ package LSP.Structures.LSPAny_Vectors is
      (Key    : VSS.Strings.Virtual_String;
       Vector : in out LSPAny_Vector);
 
-   procedure Skip_Value
-     (Cursor : in out JSON_Event_Vectors.Cursor);
+   procedure Skip_Value (Cursor : in out JSON_Event_Vectors.Cursor);
+   --  Skip one JSON value, including nested objects and arrays. Leave Cursor
+   --  on its last token, as From_Any does.
 
 end LSP.Structures.LSPAny_Vectors;

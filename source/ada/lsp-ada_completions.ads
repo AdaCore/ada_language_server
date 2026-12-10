@@ -135,17 +135,25 @@ package LSP.Ada_Completions is
    --  Has_Label_Details_Support is True when the client supports
    --  labelDetails, which are displayed next to the completion item labels.
 
-   procedure Pretty_Print_Snippet
-     (Context  : LSP.Ada_Contexts.Context;
-      Document : LSP.Ada_Documents.Document;
+   function Snippet_Placeholder
+     (Number : Positive;
+      Text   : VSS.Strings.Virtual_String) return VSS.Strings.Virtual_String;
+   --  Build ${Number:Text}, or a bare $Number when Text is empty.
+
+   function Finish_Snippet
+     (Text : VSS.Strings.Virtual_String) return VSS.Strings.Virtual_String;
+   --  Append the final $0 tab stop after the complete call or aggregate.
+
+   procedure Prepare_Completion
+     (Document : LSP.Ada_Documents.Document;
       Prefix   : VSS.Strings.Virtual_String;
       Offset   : Natural;
       Span     : LSP.Structures.A_Range;
       Result   : in out LSP.Structures.CompletionItem);
-   --  If Result is a snippet then generate a textEdit over span using
-   --  GNATformat.
+   --  Insert the raw completion over Span and attach the common command to
+   --  format it after insertion. Preserve any auto-import command arguments.
    --  Prefix is empty when the snippet already includes the complete call.
-   --  Parse calls and aggregates as parameter associations.
+   --  Offset is the zero-based character column, not an LSP UTF-16 column.
 
    procedure Set_Completion_Item_Documentation
      (Handler                 : in out LSP.Ada_Handlers.Message_Handler;
