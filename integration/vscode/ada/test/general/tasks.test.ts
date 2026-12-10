@@ -662,8 +662,8 @@ suite('Task diagnostics', function () {
         const messagesPath = path.join('main_with_problem', fileName);
         const def: SimpleTaskDef = {
             type: 'ada',
-            // Run 'type' on Windows to dump the file contents, and '
-            // cat' on Linux/macOS
+            // Run 'type' on Windows to dump the file contents,
+            // and 'cat' on Linux/macOS
             command: isWindows ? 'cmd.exe' : 'cat',
             args: isWindows ? ['/d', '/c', 'type', messagesPath] : [messagesPath],
         };
