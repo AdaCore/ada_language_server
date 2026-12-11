@@ -695,16 +695,12 @@ suite('Task diagnostics', function () {
          */
         const expectedMessages: string[] = expectedDiagnostics.map((d) => d.message);
 
-        let alsDiagnostics: vscode.Diagnostic[] = [];
-
         /**
          * This helper gets all Ada diagnostics and filters down to those matching
          * the text of expectedMessages.
          * On Windows, a partial match is applied due to truncation.
          */
-        await assert.doesNotReject(async () => {
-            alsDiagnostics = await waitForExpectedDiagnostics(expectedMessages);
-        });
+        const alsDiagnostics = await waitForExpectedDiagnostics(expectedMessages);
 
         /**
          * Check that we have the expected number of diagnostics, with the
@@ -791,41 +787,26 @@ suite('Task diagnostics', function () {
     });
 
     test('problemMatchers severities (errors only)', async () => {
-        /**
-         * When multiple messages are produced for the same SLOC, only
-         * one is captured by the problem matcher. The choice of which one
-         * is captured is different on Windows and on Linux, hence using
-         * different expected sets of messages here.
-         */
-        const expectedDiagnostics = isWindows
-            ? [
-                  problem(0, '"New_Var_Edit" is undefined (more references follow)'),
-                  problem(0, 'unmatched actual "Title" in call'),
-                  problem(0, '"Update_Variable" is undefined (more references follow)'),
-                  problem(
-                      0,
-                      'missing argument for parameter "Flags" in call to "Gtk_New" declared at gtk-message_dialog.ads:124',
-                  ),
-                  problem(
-                      0,
-                      'missing argument for parameter "Buttons" in call to "Gtk_New" declared at gtk-message_dialog.ads:124',
-                  ),
-                  problem(
-                      0,
-                      `expected an access type with designated type "Gtk_Widget_Record'Class" defined at gtk-widget.ads:350`,
-                  ),
-                  problem(0, 'found type "Action_Filter" defined at gps-kernel.ads:458'),
-              ]
-            : [
-                  problem(0, '"New_Var_Edit" is undefined (more references follow)'),
-                  problem(0, 'no candidate interpretations match the actuals:'),
-                  problem(0, 'unmatched actual "Title" in call'),
-                  problem(0, '"Update_Variable" is undefined (more references follow)'),
-                  problem(0, 'no candidate interpretations match the actuals:'),
-                  problem(0, 'found type "Kernel_Handle" defined at gps-kernel.ads:92'),
-
-                  problem(0, 'expected type "Standard.Boolean"'),
-              ];
+        // Keep one error per source location: VS Code can retain different
+        // messages at a shared location depending on terminal truncation.
+        const expectedDiagnostics = [
+            problem(0, '"New_Var_Edit" is undefined (more references follow)'),
+            problem(
+                0,
+                'missing argument for parameter "Kernel" in call to "Gtk_New" declared at gps-kernel-mdi.ads:147',
+            ),
+            problem(0, 'unmatched actual "Title" in call'),
+            problem(0, '"Update_Variable" is undefined (more references follow)'),
+            problem(
+                0,
+                'missing argument for parameter "Log_Dir" in call to "Gtk_New" declared at gps-kernel.ads:100',
+            ),
+            problem(
+                0,
+                `expected an access type with designated type "Gtk_Widget_Record'Class" defined at gtk-widget.ads:350`,
+            ),
+            problem(0, 'expected type "Standard.Boolean"'),
+        ];
         await testProblemMatchersWithCompilerMessages(
             'compiler_messages_errors_only.txt',
             expectedDiagnostics,

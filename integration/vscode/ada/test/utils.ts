@@ -365,8 +365,6 @@ export async function waitForExpectedDiagnostics(
     timeoutMs: number = 5000,
 ): Promise<vscode.Diagnostic[]> {
     return new Promise((resolve, reject) => {
-        /* Windows truncates diagnostic messages for some reason
-         * so we only compare expected severity levels, not messages */
         const isWindows = process.platform === 'win32';
 
         let disposable: vscode.Disposable | undefined = undefined;
@@ -377,10 +375,8 @@ export async function waitForExpectedDiagnostics(
          * so instead we check the truncated diagnostic message
          * is a substring of the expected message
          */
-        const matches = (expMsg: string, actualMsgs: string[]): boolean =>
-            isWindows
-                ? actualMsgs.some((truncated) => expMsg.includes(truncated, 0))
-                : actualMsgs.includes(expMsg);
+        const matches = (expected: string, actual: string): boolean =>
+            isWindows ? expected.includes(actual) : expected === actual;
         const getDiagnosticsAndMessages = (): [vscode.Diagnostic[], string[]] => {
             let diagnostics: vscode.Diagnostic[];
             if (fileUri) {
@@ -399,8 +395,12 @@ export async function waitForExpectedDiagnostics(
             const [, actualMessages] = getDiagnosticsAndMessages();
 
             // Generate a detailed diff showing all differences
-            const missing = expectedMessages.filter((msg) => !actualMessages.includes(msg));
-            const unexpected = actualMessages.filter((msg) => !expectedMessages.includes(msg));
+            const missing = expectedMessages.filter(
+                (expected) => !actualMessages.some((actual) => matches(expected, actual)),
+            );
+            const unexpected = actualMessages.filter(
+                (actual) => !expectedMessages.some((expected) => matches(expected, actual)),
+            );
 
             let errorMsg = `Timeout waiting for expected diagnostics after ${timeoutMs}ms.\n`;
             errorMsg += `Expected ${expectedMessages.length} diagnostic(s), `;
@@ -432,12 +432,12 @@ export async function waitForExpectedDiagnostics(
             /**
              * Check that we have the expected diagnostics
              */
-            if (expectedMessages.every((exp) => matches(exp, messages))) {
+            if (expectedMessages.every((expected) => messages.some((m) => matches(expected, m)))) {
                 clearTimeout(timeout);
                 disposable?.dispose();
                 // Filter diagnostics to only include those that match expected messages
                 const matchedDiagnostics = diagnostics.filter((d) =>
-                    matches(d.message, expectedMessages),
+                    expectedMessages.some((expected) => matches(expected, d.message)),
                 );
                 resolve(matchedDiagnostics);
                 return true;
