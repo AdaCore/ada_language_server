@@ -21,6 +21,7 @@ with GNAT.Lock_Files;
 with GNAT.OS_Lib;
 with GNATCOLL.VFS;
 with GNATCOLL.Traces;
+with GNATCOLL.Utils;
 with LSP.GNATCOLL_Tracers;
 
 with VSS.Characters.Latin;
@@ -39,10 +40,11 @@ with Spawn.Process_Listeners;
 with Spawn.String_Vectors;
 
 package body LSP.Alire is
+   use type VSS.Strings.Virtual_String;
 
-   Trace             : constant GNATCOLL_Tracers.Tracer :=
+   Trace         : constant GNATCOLL_Tracers.Tracer :=
      GNATCOLL_Tracers.Create ("ALS.ALIRE", GNATCOLL.Traces.On);
-   Alire_Verbose     : constant GNATCOLL_Tracers.Tracer :=
+   Alire_Verbose : constant GNATCOLL_Tracers.Tracer :=
      GNATCOLL_Tracers.Create
        ("ALS.ALIRE.VERBOSE", GNATCOLL.Traces.From_Config);
 
@@ -52,10 +54,10 @@ package body LSP.Alire is
      "Alire executable ('alr') not found in PATH";
 
    --  Cache ALR driver path if found
-   ALR_Driver        : constant String := "alr";
-   ALR_Exe           : VSS.Strings.Virtual_String :=
+   ALR_Driver  : constant String := "alr";
+   ALR_Exe     : VSS.Strings.Virtual_String :=
      VSS.Strings.Empty_Virtual_String;
-   ALR_Checked       : Boolean := False;
+   ALR_Checked : Boolean := False;
    type Process_Listener is limited
      new Spawn.Process_Listeners.Process_Listener
    with record
@@ -66,17 +68,19 @@ package body LSP.Alire is
       Text    : VSS.Strings.Virtual_String;  --  Stdout as a text
    end record;
 
-   procedure Find_And_Cache_ALR with Pre => not ALR_Checked;
+   procedure Find_And_Cache_ALR
+   with Pre => not ALR_Checked;
    --  Set ALR_Exe if found
 
-   overriding
-   procedure Standard_Output_Available (Self : in out Process_Listener);
+   overriding procedure Standard_Output_Available
+     (Self : in out Process_Listener);
 
-   overriding
-   procedure Standard_Error_Available (Self : in out Process_Listener);
+   overriding procedure Standard_Error_Available
+     (Self : in out Process_Listener);
 
-   overriding
-   procedure Error_Occurred (Self : in out Process_Listener; Error : Integer);
+   overriding procedure Error_Occurred
+     (Self  : in out Process_Listener;
+      Error : Integer);
 
    procedure Start_Alire_Sync
      (Options : VSS.String_Vectors.Virtual_String_Vector;
@@ -117,15 +121,16 @@ package body LSP.Alire is
 
    Export_Pattern : constant VSS.Regular_Expressions.Regular_Expression :=
      VSS.Regular_Expressions.To_Regular_Expression
-       ("export ([^=]+)=""([^\n]+)""");
+       ("(?:^|\n)export ([^=\n]+)=(?:""([^\n]*)""|'((?:[^']|'\\'')*)')"
+        & "(?:\n|$)");
 
    --------------------
    -- Error_Occurred --
    --------------------
 
-   overriding
-   procedure Error_Occurred (Self : in out Process_Listener; Error : Integer)
-   is
+   overriding procedure Error_Occurred
+     (Self  : in out Process_Listener;
+      Error : Integer) is
    begin
       Self.Error := Error;
    end Error_Occurred;
@@ -135,7 +140,8 @@ package body LSP.Alire is
    -----------------------------
 
    procedure Conservative_Alire_Sync
-     (Root : String; Error : out VSS.Strings.Virtual_String)
+     (Root  : String;
+      Error : out VSS.Strings.Virtual_String)
    is
       Lines : VSS.String_Vectors.Virtual_String_Vector;
    begin
@@ -243,21 +249,31 @@ package body LSP.Alire is
          return;
       end if;
 
-      --  Find variables in `alr printenv` output
+      --  Older Alire versions use double quotes. Newer versions use single
+      --  quotes and encode apostrophes as '\''. Values can contain newlines,
+      --  so match the complete output rather than each line separately.
 
-      for Line of Lines loop
-         declare
-            Match :
-              constant VSS.Regular_Expressions.Regular_Expression_Match :=
-                Export_Pattern.Match (Line, Anchored);
-         begin
-            if Match.Has_Match then
-               Environment.Insert
-                 (Key   => To_UTF_8_String (Match.Captured (1)),
-                  Value => To_UTF_8_String (Match.Captured (2)));
-            end if;
-         end;
-      end loop;
+      declare
+         Output : constant VSS.Strings.Virtual_String :=
+           Lines.Join_Lines (VSS.Strings.LF);
+         Match  : VSS.Regular_Expressions.Regular_Expression_Match :=
+           Export_Pattern.Match (Output);
+      begin
+         while Match.Has_Match loop
+            Environment.Insert
+              (Key   => To_UTF_8_String (Match.Captured (1)),
+               Value =>
+                 (if Match.Has_Capture (2)
+                  then To_UTF_8_String (Match.Captured (2))
+                  else
+                    GNATCOLL.Utils.Replace
+                      (S           => To_UTF_8_String (Match.Captured (3)),
+                       Pattern     => "'\''",
+                       Replacement => "'")));
+
+            Match := Export_Pattern.Match (Output, Match.Last_Marker);
+         end loop;
+      end;
    end Setup_Alire_Env;
 
    ----------------------
@@ -285,7 +301,9 @@ package body LSP.Alire is
       end if;
       Get_Alire_Lock : begin
          Trace.Trace_Text ("Acquiring Alire lock file: " & Lock_File_VS);
-         GNAT.Lock_Files.Lock_File (Lock_File_Name => Lock_File, Wait => 0.2);
+         GNAT.Lock_Files.Lock_File
+           (Lock_File_Name => Lock_File,
+            Wait           => 0.2);
       exception
          when E : GNAT.Lock_Files.Lock_Error =>
             Trace.Trace_Exception (E);
@@ -343,7 +361,6 @@ package body LSP.Alire is
       use type Spawn.Process_Exit_Code;
       use type Spawn.Process_Exit_Status;
       use type Spawn.Process_Status;
-      use type VSS.Strings.Virtual_String;
       use VSS.Strings.Formatters.Strings;
       use VSS.Strings.Conversions;
 
@@ -458,8 +475,9 @@ package body LSP.Alire is
    -- Standard_Error_Available --
    ------------------------------
 
-   overriding
-   procedure Standard_Error_Available (Self : in out Process_Listener) is
+   overriding procedure Standard_Error_Available
+     (Self : in out Process_Listener)
+   is
       use type Ada.Streams.Stream_Element_Count;
 
       Data    : Ada.Streams.Stream_Element_Array (1 .. 256);
@@ -480,8 +498,9 @@ package body LSP.Alire is
    -- Standard_Output_Available --
    -------------------------------
 
-   overriding
-   procedure Standard_Output_Available (Self : in out Process_Listener) is
+   overriding procedure Standard_Output_Available
+     (Self : in out Process_Listener)
+   is
       use type Ada.Streams.Stream_Element_Count;
 
       Data    : Ada.Streams.Stream_Element_Array (1 .. 256);
@@ -548,8 +567,7 @@ package body LSP.Alire is
    function Should_Setup_Alire_Env
      (Client : LSP.Ada_Client_Capabilities.Client_Capability) return Boolean is
    begin
-      return
-        Is_Alire_Crate (Client)
+      return Is_Alire_Crate (Client)
         and Spawn.Environments.System_Environment.Value ("ALIRE") /= "True";
    end Should_Setup_Alire_Env;
 
