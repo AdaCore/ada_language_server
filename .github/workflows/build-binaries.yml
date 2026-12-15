@@ -57,7 +57,12 @@ jobs:
             ZIP=v2.1.1/alr-2.1.1-bin-x86_64-${RUNNER_OS}.zip
           fi
           curl -L -O https://github.com/alire-project/alire/releases/download/$ZIP
-          unzip $(basename $ZIP)
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            # Use Windows tar, which supports ZIP files, instead of Git Bash tar.
+            "$(cygpath -S)/tar.exe" -xf "${ZIP##*/}"
+          else
+            unzip "${ZIP##*/}"
+          fi
           bin/alr index --reset-community
           bin/alr toolchain --select gnat_native gprbuild
           echo $PWD/bin >> $GITHUB_PATH
