@@ -39,7 +39,7 @@ command = [
 
 [[actions]]
 type = "pre-build"
-command = ["make", "setup", ".build/kb/gpr2-kb-embedded.ads", ".build/kb/gpr2-kb-embedded.adb", "GPR2KBDIR=./gprconfig_kb/db"]
+command = ["make", "setup", "build-kb", "GPR2KBDIR=./gprconfig_kb/db"]
 
 [[depends-on]]
 gnatcoll = "~24.0.0"
