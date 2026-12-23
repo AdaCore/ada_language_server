@@ -42,7 +42,7 @@ include:
       job-name: offline-sentinel
       anod-args: run offline_sentinel
       needs: [build:linux]
-      cpus: 4
+      cpus: 16
       disk: 80
       image: systemgtk
       save-anod-logs: true
